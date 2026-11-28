@@ -1,5 +1,4 @@
 import {
-    AiPassageUnavailableError,
     aiPassageCreateClient,
     createPassageWithAi,
 } from "@/clients/aiPassage";
@@ -54,19 +53,34 @@ describe("createPassageWithAi", () => {
         expect(passage).toEqual(validPassage);
     });
 
-    it("throws AiPassageUnavailableError on 503", async () => {
+    it("throws AiPassageUnavailableError on 503 with a client message", async () => {
         fetchMock.mockResolvedValue({
             ok: false,
             status: 503,
-            text: async () => "GEMINI_API_KEY is not set",
+            text: async () => "<html>GEMINI_API_KEY is not set</html>",
             json: async () => ({}),
         });
 
-        await expect(createPassageWithAi({ text: "a" })).rejects.toBeInstanceOf(
-            AiPassageUnavailableError
+        await expect(createPassageWithAi({ text: "a" })).rejects.toEqual(
+            expect.objectContaining({
+                name: "AiPassageUnavailableError",
+                message:
+                    "AI passage create is unavailable (GEMINI_API_KEY not set).",
+            })
         );
+    });
+
+    it("maps non-OK responses to a status message, ignoring HTML bodies", async () => {
+        fetchMock.mockResolvedValue({
+            ok: false,
+            status: 405,
+            text: async () =>
+                "<html><head><title>405 Not Allowed</title></head></html>",
+            json: async () => ({}),
+        });
+
         await expect(createPassageWithAi({ text: "a" })).rejects.toThrow(
-            /GEMINI_API_KEY/
+            "AI passage create failed (HTTP 405)"
         );
     });
 

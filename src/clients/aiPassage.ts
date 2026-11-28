@@ -32,18 +32,16 @@ async function createPassageWithAi({
         );
     }
 
+    // Never surface response bodies — static hosts return HTML (e.g. 405).
     if (response.status === 503) {
-        const detail = (await response.text()).trim();
         throw new AiPassageUnavailableError(
-            detail ||
-                "AI passage create is unavailable (GEMINI_API_KEY not set)."
+            "AI passage create is unavailable (GEMINI_API_KEY not set)."
         );
     }
 
     if (!response.ok) {
-        const detail = (await response.text()).trim();
         throw new Error(
-            detail || `AI passage create failed (HTTP ${response.status})`
+            `AI passage create failed (HTTP ${response.status})`
         );
     }
 

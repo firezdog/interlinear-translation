@@ -139,6 +139,9 @@ module.exports = {
     plugins: [
         new webpack.DefinePlugin({
             "process.env.PUBLIC_PATH": JSON.stringify(publicPath),
+            "process.env.PASSAGE_STORE": JSON.stringify(
+                process.env.PASSAGE_STORE || "indexeddb"
+            ),
         }),
         new HtmlWebpackPlugin({
             template: "./public/index.html"

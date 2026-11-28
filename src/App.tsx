@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import React from "react";
 import { Gloss, Passage, Token } from "@/passage/types";
-import { FileClient } from "@/clients/file";
+import { getPassageStore } from "@/clients/passageStore";
+import type { PassageListItem } from "@/clients/types";
 import { indexPassage } from "@/passage/indexPassage";
 import { studyTokensFor } from "@/passage/projectPassage";
 import { ReadingColumn } from "@/components/ReadingColumn";
@@ -17,20 +18,10 @@ import {
     type TokenRange,
 } from "@/passage/selection";
 
-const initialPassageOptions = [
-    { key: "oku-no-hosomichi", name: "Oku No Hosomichi" },
-    { key: "ovid", name: "Ovid's Metamorphoses" },
-    { key: "quran", name: "The Quran" },
-    { key: "jing-ye-si", name: "靜夜思 (Jing Ye Si)" },
-    { key: "notes-underground", name: "Notes From Underground" },
-    { key: "hong-lou-meng", name: "Dream of the Red Chamber" },
-    { key: "tang-shi", name: "Tang Poetry" },
-];
-
 type SaveStatus = "idle" | "saving" | "saved" | "error";
 
 function App() {
-    const [passageOptions, setPassageOptions] = useState(initialPassageOptions);
+    const [passageOptions, setPassageOptions] = useState<PassageListItem[]>([]);
     const [selectedKey, setSelectedKey] = useState("oku-no-hosomichi");
     const [passage, setPassage] = useState<Passage | null>(null);
     const [error, setError] = useState<string | null>(null);
@@ -87,8 +78,24 @@ function App() {
         let cancelled = false;
         (async function () {
             try {
-                const client = FileClient.getClient();
-                const data = await client.read(selectedKey, 1);
+                const items = await getPassageStore().list();
+                if (cancelled) return;
+                setPassageOptions(items);
+            } catch (err) {
+                if (cancelled) return;
+                setError(err instanceof Error ? err.message : String(err));
+            }
+        })();
+        return () => {
+            cancelled = true;
+        };
+    }, []);
+
+    useEffect(() => {
+        let cancelled = false;
+        (async function () {
+            try {
+                const data = await getPassageStore().read(selectedKey, 1);
                 if (cancelled) return;
                 setPassage(data);
                 setSelectedToken(-1);
@@ -213,7 +220,7 @@ function App() {
         setSaveStatus("saving");
         setSaveError(null);
         try {
-            await FileClient.getClient().write(selectedKey, 1, passage);
+            await getPassageStore().write(selectedKey, 1, passage);
             setDirty(false);
             setSaveStatus("saved");
         } catch (err) {

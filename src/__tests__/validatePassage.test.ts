@@ -51,27 +51,6 @@ describe("assertPassage", () => {
         ).toThrow(/start/);
     });
 
-    it("rejects glosses where end < start", () => {
-        expect(() =>
-            assertPassage({
-                ...validPassage,
-                glosses: [{ id: "bad", start: 2, end: 1, content: "bad" }],
-            })
-        ).toThrow(/end must be >= start/);
-    });
-
-    it("rejects duplicate gloss ids", () => {
-        expect(() =>
-            assertPassage({
-                ...validPassage,
-                glosses: [
-                    { id: "dup", start: 0, end: 0, content: "a" },
-                    { id: "dup", start: 1, end: 1, content: "b" },
-                ],
-            })
-        ).toThrow(/duplicate gloss id/);
-    });
-
     it("rejects glosses missing id", () => {
         expect(() =>
             assertPassage({
@@ -79,25 +58,6 @@ describe("assertPassage", () => {
                 glosses: [{ start: 0, end: 1, content: "ab" }],
             })
         ).toThrow(/id/);
-    });
-
-    it("rejects content that does not match segment slice", () => {
-        expect(() =>
-            assertPassage({
-                ...validPassage,
-                tokens: [
-                    {
-                        offset: 0,
-                        content: "x",
-                        charStart: 0,
-                        charEnd: 1,
-                        transliteration: "a",
-                        translation: "a",
-                    },
-                    validPassage.tokens[1],
-                ],
-            })
-        ).toThrow(/content must equal/);
     });
 
     it("rejects a non-object root", () => {

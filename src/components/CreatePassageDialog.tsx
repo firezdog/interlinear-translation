@@ -7,7 +7,7 @@ import type {
     PassageCreateClientId,
     TokenizeMode,
 } from "@/clients/types";
-import { FileClient } from "@/clients/file";
+import { getPassageStore } from "@/clients/passageStore";
 
 const PASSAGE_KEY_RE = /^[a-z0-9-]+$/;
 const DEFAULT_CREATE_CLIENT: PassageCreateClientId = "ai";
@@ -101,7 +101,9 @@ function CreatePassageDialog({
                 title: trimmedTitle,
                 mode,
             });
-            await FileClient.getClient().write(trimmedKey, 1, passage);
+            await getPassageStore().write(trimmedKey, 1, passage, {
+                name: trimmedTitle,
+            });
             onCreated({ key: trimmedKey, title: trimmedTitle });
             onClose();
         } catch (err) {

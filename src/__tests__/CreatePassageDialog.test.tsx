@@ -1,7 +1,8 @@
 import React from "react";
 import { render, screen, waitFor, fireEvent } from "@testing-library/react";
 import { CreatePassageDialog } from "@/components/CreatePassageDialog";
-import { FileClient } from "@/clients/file";
+import * as passageStore from "@/clients/passageStore";
+import type { PassageStore } from "@/clients/types";
 import * as aiPassage from "@/clients/aiPassage";
 import { AiPassageUnavailableError } from "@/clients/aiPassage";
 
@@ -44,10 +45,11 @@ describe("CreatePassageDialog", () => {
         write.mockResolvedValue(undefined);
         onClose.mockReset();
         onCreated.mockReset();
-        jest.spyOn(FileClient, "getClient").mockReturnValue({
+        jest.spyOn(passageStore, "getPassageStore").mockReturnValue({
+            list: jest.fn(),
             read: jest.fn(),
             write,
-        } as unknown as FileClient);
+        } as unknown as PassageStore);
 
         // jsdom lacks HTMLDialogElement showModal/close
         HTMLDialogElement.prototype.showModal = jest.fn(function (
@@ -89,7 +91,9 @@ describe("CreatePassageDialog", () => {
                 mode: "whitespace",
             });
         });
-        expect(write).toHaveBeenCalledWith("my-passage", 1, validPassage);
+        expect(write).toHaveBeenCalledWith("my-passage", 1, validPassage, {
+            name: "My Passage",
+        });
         expect(onCreated).toHaveBeenCalledWith({
             key: "my-passage",
             title: "My Passage",
@@ -139,11 +143,12 @@ describe("CreatePassageDialog", () => {
             expect(write).toHaveBeenCalled();
         });
         expect(aiSpy).not.toHaveBeenCalled();
-        const [, , passage] = write.mock.calls[0];
+        const [, , passage, meta] = write.mock.calls[0];
         expect(passage.tokens.map((t: { content: string }) => t.content)).toEqual([
             "hello",
             "world",
         ]);
+        expect(meta).toEqual({ name: "My Passage" });
         expect(onCreated).toHaveBeenCalledWith({
             key: "my-passage",
             title: "My Passage",

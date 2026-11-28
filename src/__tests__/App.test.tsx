@@ -1,7 +1,8 @@
 import React from "react";
 import { render, screen, waitFor, fireEvent } from "@testing-library/react";
 import { App } from "@/App";
-import { FileClient } from "@/clients/file";
+import * as passageStore from "@/clients/passageStore";
+import type { PassageStore } from "@/clients/types";
 import { Passage } from "@/passage/types";
 
 const okuPassage: Passage = {
@@ -98,18 +99,28 @@ const ovidPassage: Passage = {
     glosses: [{ id: "ovid-open", start: 0, end: 1, content: "ovid opening" }],
 };
 
+const catalogOptions = [
+    { key: "oku-no-hosomichi", name: "Oku No Hosomichi" },
+    { key: "ovid", name: "Ovid's Metamorphoses" },
+    { key: "jing-ye-si", name: "靜夜思 (Jing Ye Si)" },
+];
+
 describe("App component", () => {
+    const list = jest.fn();
     const read = jest.fn();
     const write = jest.fn();
 
     beforeEach(() => {
+        list.mockReset();
         read.mockReset();
         write.mockReset();
+        list.mockResolvedValue(catalogOptions);
         write.mockResolvedValue(undefined);
-        jest.spyOn(FileClient, "getClient").mockReturnValue({
+        jest.spyOn(passageStore, "getPassageStore").mockReturnValue({
+            list,
             read,
             write,
-        } as unknown as FileClient);
+        } as unknown as PassageStore);
     });
 
     afterEach(() => {

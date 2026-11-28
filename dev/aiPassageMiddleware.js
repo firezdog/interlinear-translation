@@ -1,7 +1,7 @@
 /**
  * Dev-only webpack-dev-server middleware: POST /api/ai/passage
  * Calls Gemini with GEMINI_API_KEY and returns a schema-valid Passage JSON.
- * Does not write to disk — the client uses the existing FileClient write path.
+ * Does not write storage — the client persists via PassageStore after create.
  */
 
 const { Ajv2020 } = require("ajv/dist/2020")
@@ -15,7 +15,7 @@ const GEMINI_URL =
 const ajv = new Ajv2020({ allErrors: true })
 const validateSchema = ajv.compile(passageSchema)
 
-/** Structural schema check only (Ajv). Client still runs assertPassage. */
+/** Structural schema check only (Ajv); matches client assertPassage. */
 function validatePassageJson(data) {
     if (validateSchema(data)) return { ok: true, errors: null }
     return {

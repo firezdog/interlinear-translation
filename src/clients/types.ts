@@ -1,8 +1,16 @@
 import { Passage } from "@/passage/types";
 
-export interface InterlinearClient {
-    read(passageKey: string, page: number): Promise<Passage>;
-    write(passageKey: string, page: number, passage: Passage): Promise<void>;
+export type PassageListItem = { key: string; name: string };
+
+export interface PassageStore {
+    list(): Promise<PassageListItem[]>;
+    read(key: string, page: number): Promise<Passage>;
+    write(
+        key: string,
+        page: number,
+        passage: Passage,
+        meta?: { name?: string }
+    ): Promise<void>;
 }
 
 export type PassageCreateClientId = "ai" | "local";
