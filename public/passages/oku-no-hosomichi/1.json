@@ -1,69 +1,735 @@
 {
   "offset": 0,
-  "length": 7,
+  "length": 89,
   "segments": [
     {
-      "text": "月日は百代の過客にして",
+      "text": "月日は百代の過客にして、行かふ年も又旅人也。舟の上に生涯をうかべ馬の口とらえて老をむかふる物は、日々旅にして、旅を栖とす。古人も多く旅に死せるあり。予もいづれの年よりか、片雲の風にさそはれて、漂泊の思ひやまず、海浜にさすらへ、去年の秋江上の破屋に蜘の古巣をはらひて、やゝ年も暮、春立る霞の空に、白河の関こえんと、そヾろ神の物につきて心をくるはせ、道祖神のまねきにあひて取もの手につかず、もゝ引の破をつヾり、笠の緒付かえて、三里に灸すゆるより、松島の月先心にかゝりて、住る方は人に譲り、杉風が別墅に移るに、",
       "start": 0,
-      "end": 6
+      "end": 80
+    },
+    {
+      "text": "草の戸も住替る代ぞひなの家",
+      "start": 81,
+      "end": 84
+    },
+    {
+      "text": "面八句を庵の柱に懸置。",
+      "start": 85,
+      "end": 88
     }
   ],
   "tokens": [
     {
       "offset": 0,
-      "content": "月日",
+      "content": "月日は",
       "charStart": 0,
-      "charEnd": 2,
-      "transliteration": "tsukihi",
-      "translation": "moon / sun"
+      "charEnd": 3,
+      "transliteration": "tsukihi wa",
+      "translation": "days and months"
     },
     {
       "offset": 1,
-      "content": "は",
-      "charStart": 2,
-      "charEnd": 3,
-      "transliteration": "wa",
-      "translation": "[topic]"
+      "content": "百代の",
+      "charStart": 3,
+      "charEnd": 6,
+      "transliteration": "hakutai no",
+      "translation": "of a hundred generations"
     },
     {
       "offset": 2,
-      "content": "百代",
-      "charStart": 3,
-      "charEnd": 5,
-      "transliteration": "hyakudai",
-      "translation": "hundred generations"
+      "content": "過客にして、",
+      "charStart": 6,
+      "charEnd": 12,
+      "transliteration": "kakaku ni shite",
+      "translation": "being transient travelers"
     },
     {
       "offset": 3,
-      "content": "の",
-      "charStart": 5,
-      "charEnd": 6,
-      "transliteration": "no",
-      "translation": "of"
+      "content": "行かふ",
+      "charStart": 12,
+      "charEnd": 15,
+      "transliteration": "yukau",
+      "translation": "passing"
     },
     {
       "offset": 4,
-      "content": "過客",
-      "charStart": 6,
-      "charEnd": 8,
-      "transliteration": "kakaku",
-      "translation": "traveler"
+      "content": "年も",
+      "charStart": 15,
+      "charEnd": 17,
+      "transliteration": "toshi mo",
+      "translation": "years also"
     },
     {
       "offset": 5,
-      "content": "に",
-      "charStart": 8,
-      "charEnd": 9,
-      "transliteration": "ni",
-      "translation": "in"
+      "content": "又",
+      "charStart": 17,
+      "charEnd": 18,
+      "transliteration": "mata",
+      "translation": "again"
     },
     {
       "offset": 6,
-      "content": "して",
+      "content": "旅人也。",
+      "charStart": 18,
+      "charEnd": 22,
+      "transliteration": "tabibito nari",
+      "translation": "are travelers."
+    },
+    {
+      "offset": 7,
+      "content": "舟の",
+      "charStart": 22,
+      "charEnd": 24,
+      "transliteration": "fune no",
+      "translation": "of boats"
+    },
+    {
+      "offset": 8,
+      "content": "上に",
+      "charStart": 24,
+      "charEnd": 26,
+      "transliteration": "ue ni",
+      "translation": "upon"
+    },
+    {
+      "offset": 9,
+      "content": "生涯を",
+      "charStart": 26,
+      "charEnd": 29,
+      "transliteration": "shōgai o",
+      "translation": "life"
+    },
+    {
+      "offset": 10,
+      "content": "うかべ",
+      "charStart": 29,
+      "charEnd": 32,
+      "transliteration": "ukabe",
+      "translation": "floating"
+    },
+    {
+      "offset": 11,
+      "content": "馬の",
+      "charStart": 32,
+      "charEnd": 34,
+      "transliteration": "uma no",
+      "translation": "of horses"
+    },
+    {
+      "offset": 12,
+      "content": "口",
+      "charStart": 34,
+      "charEnd": 35,
+      "transliteration": "kuchi",
+      "translation": "bits"
+    },
+    {
+      "offset": 13,
+      "content": "とらえて",
+      "charStart": 35,
+      "charEnd": 39,
+      "transliteration": "toraete",
+      "translation": "taking"
+    },
+    {
+      "offset": 14,
+      "content": "老を",
+      "charStart": 39,
+      "charEnd": 41,
+      "transliteration": "rō o",
+      "translation": "old age"
+    },
+    {
+      "offset": 15,
+      "content": "むかふる",
+      "charStart": 41,
+      "charEnd": 45,
+      "transliteration": "mukahuru",
+      "translation": "welcoming"
+    },
+    {
+      "offset": 16,
+      "content": "物は、",
+      "charStart": 45,
+      "charEnd": 48,
+      "transliteration": "mono wa",
+      "translation": "those who"
+    },
+    {
+      "offset": 17,
+      "content": "日々",
+      "charStart": 48,
+      "charEnd": 50,
+      "transliteration": "hibi",
+      "translation": "day by day"
+    },
+    {
+      "offset": 18,
+      "content": "旅にして、",
+      "charStart": 50,
+      "charEnd": 55,
+      "transliteration": "tabi ni shite",
+      "translation": "being on a journey"
+    },
+    {
+      "offset": 19,
+      "content": "旅を",
+      "charStart": 55,
+      "charEnd": 57,
+      "transliteration": "tabi o",
+      "translation": "journey"
+    },
+    {
+      "offset": 20,
+      "content": "栖とす。",
+      "charStart": 57,
+      "charEnd": 61,
+      "transliteration": "sumika to su",
+      "translation": "make their dwelling."
+    },
+    {
+      "offset": 21,
+      "content": "古人も",
+      "charStart": 61,
+      "charEnd": 64,
+      "transliteration": "kofito mo",
+      "translation": "people of the past too"
+    },
+    {
+      "offset": 22,
+      "content": "多く",
+      "charStart": 64,
+      "charEnd": 66,
+      "transliteration": "ōku",
+      "translation": "many"
+    },
+    {
+      "offset": 23,
+      "content": "旅に",
+      "charStart": 66,
+      "charEnd": 68,
+      "transliteration": "tabi ni",
+      "translation": "on journeys"
+    },
+    {
+      "offset": 24,
+      "content": "死せる",
+      "charStart": 68,
+      "charEnd": 71,
+      "transliteration": "shiseru",
+      "translation": "who died"
+    },
+    {
+      "offset": 25,
+      "content": "あり。",
+      "charStart": 71,
+      "charEnd": 74,
+      "transliteration": "ari",
+      "translation": "there are."
+    },
+    {
+      "offset": 26,
+      "content": "予も",
+      "charStart": 74,
+      "charEnd": 76,
+      "transliteration": "yo mo",
+      "translation": "I too"
+    },
+    {
+      "offset": 27,
+      "content": "いづれの",
+      "charStart": 76,
+      "charEnd": 80,
+      "transliteration": "izure no",
+      "translation": "which"
+    },
+    {
+      "offset": 28,
+      "content": "年よりか、",
+      "charStart": 80,
+      "charEnd": 85,
+      "transliteration": "toshi yori ka",
+      "translation": "from year onwards"
+    },
+    {
+      "offset": 29,
+      "content": "片雲の",
+      "charStart": 85,
+      "charEnd": 88,
+      "transliteration": "henun no",
+      "translation": "of a drifting cloud"
+    },
+    {
+      "offset": 30,
+      "content": "風に",
+      "charStart": 88,
+      "charEnd": 90,
+      "transliteration": "kaze ni",
+      "translation": "by the wind"
+    },
+    {
+      "offset": 31,
+      "content": "さそはれて、",
+      "charStart": 90,
+      "charEnd": 96,
+      "transliteration": "sasowarete",
+      "translation": "tempted"
+    },
+    {
+      "offset": 32,
+      "content": "漂泊の",
+      "charStart": 96,
+      "charEnd": 99,
+      "transliteration": "hyōhaku no",
+      "translation": "of wandering"
+    },
+    {
+      "offset": 33,
+      "content": "思ひやまず、",
+      "charStart": 99,
+      "charEnd": 105,
+      "transliteration": "omoi yamazu",
+      "translation": "feelings not ceasing"
+    },
+    {
+      "offset": 34,
+      "content": "海浜に",
+      "charStart": 105,
+      "charEnd": 108,
+      "transliteration": "kaihin ni",
+      "translation": "on the coast"
+    },
+    {
+      "offset": 35,
+      "content": "さすらへ、",
+      "charStart": 108,
+      "charEnd": 113,
+      "transliteration": "sasurae",
+      "translation": "wandering"
+    },
+    {
+      "offset": 36,
+      "content": "去年の",
+      "charStart": 113,
+      "charEnd": 116,
+      "transliteration": "kyoen no",
+      "translation": "last year's"
+    },
+    {
+      "offset": 37,
+      "content": "秋",
+      "charStart": 116,
+      "charEnd": 117,
+      "transliteration": "aki",
+      "translation": "autumn"
+    },
+    {
+      "offset": 38,
+      "content": "江上の",
+      "charStart": 117,
+      "charEnd": 120,
+      "transliteration": "kōjō no",
+      "translation": "by the river"
+    },
+    {
+      "offset": 39,
+      "content": "破屋に",
+      "charStart": 120,
+      "charEnd": 123,
+      "transliteration": "haya ni",
+      "translation": "in a dilapidated hut"
+    },
+    {
+      "offset": 40,
+      "content": "蜘の",
+      "charStart": 123,
+      "charEnd": 125,
+      "transliteration": "kumo no",
+      "translation": "spider's"
+    },
+    {
+      "offset": 41,
+      "content": "古巣を",
+      "charStart": 125,
+      "charEnd": 128,
+      "transliteration": "furusu o",
+      "translation": "old nest"
+    },
+    {
+      "offset": 42,
+      "content": "はらひて、",
+      "charStart": 128,
+      "charEnd": 133,
+      "transliteration": "haraite",
+      "translation": "sweeping away"
+    },
+    {
+      "offset": 43,
+      "content": "やゝ",
+      "charStart": 133,
+      "charEnd": 135,
+      "transliteration": "yaya",
+      "translation": "gradually"
+    },
+    {
+      "offset": 44,
+      "content": "年も",
+      "charStart": 135,
+      "charEnd": 137,
+      "transliteration": "toshi mo",
+      "translation": "year also"
+    },
+    {
+      "offset": 45,
+      "content": "暮、",
+      "charStart": 137,
+      "charEnd": 139,
+      "transliteration": "kure",
+      "translation": "ending"
+    },
+    {
+      "offset": 46,
+      "content": "春立る",
+      "charStart": 139,
+      "charEnd": 142,
+      "transliteration": "haru tatsu",
+      "translation": "spring arriving"
+    },
+    {
+      "offset": 47,
+      "content": "霞の",
+      "charStart": 142,
+      "charEnd": 144,
+      "transliteration": "kasumi no",
+      "translation": "of haze"
+    },
+    {
+      "offset": 48,
+      "content": "空に、",
+      "charStart": 144,
+      "charEnd": 147,
+      "transliteration": "sora ni",
+      "translation": "in the sky"
+    },
+    {
+      "offset": 49,
+      "content": "白河の",
+      "charStart": 147,
+      "charEnd": 150,
+      "transliteration": "Shirakawa no",
+      "translation": "of Shirakawa"
+    },
+    {
+      "offset": 50,
+      "content": "関",
+      "charStart": 150,
+      "charEnd": 151,
+      "transliteration": "seki",
+      "translation": "barrier"
+    },
+    {
+      "offset": 51,
+      "content": "こえんと、",
+      "charStart": 151,
+      "charEnd": 156,
+      "transliteration": "koen to",
+      "translation": "intending to cross"
+    },
+    {
+      "offset": 52,
+      "content": "そヾろ神の",
+      "charStart": 156,
+      "charEnd": 161,
+      "transliteration": "sōro-gami no",
+      "translation": "of the wandering deity"
+    },
+    {
+      "offset": 53,
+      "content": "物につきて",
+      "charStart": 161,
+      "charEnd": 166,
+      "transliteration": "mono ni tsukite",
+      "translation": "possessing things"
+    },
+    {
+      "offset": 54,
+      "content": "心を",
+      "charStart": 166,
+      "charEnd": 168,
+      "transliteration": "kokoro o",
+      "translation": "heart/mind"
+    },
+    {
+      "offset": 55,
+      "content": "くるはせ、",
+      "charStart": 168,
+      "charEnd": 173,
+      "transliteration": "kuruwase",
+      "translation": "distracting"
+    },
+    {
+      "offset": 56,
+      "content": "道祖神の",
+      "charStart": 173,
+      "charEnd": 177,
+      "transliteration": "dōsojin no",
+      "translation": "of the road deity"
+    },
+    {
+      "offset": 57,
+      "content": "まねきに",
+      "charStart": 177,
+      "charEnd": 181,
+      "transliteration": "maneki ni",
+      "translation": "by the invitation"
+    },
+    {
+      "offset": 58,
+      "content": "あひて",
+      "charStart": 181,
+      "charEnd": 184,
+      "transliteration": "aite",
+      "translation": "meeting"
+    },
+    {
+      "offset": 59,
+      "content": "取もの",
+      "charStart": 184,
+      "charEnd": 187,
+      "transliteration": "torimono",
+      "translation": "anything"
+    },
+    {
+      "offset": 60,
+      "content": "手につかず、",
+      "charStart": 187,
+      "charEnd": 193,
+      "transliteration": "te ni tsukazu",
+      "translation": "not staying in hands"
+    },
+    {
+      "offset": 61,
+      "content": "もゝ引の",
+      "charStart": 193,
+      "charEnd": 197,
+      "transliteration": "momohiki no",
+      "translation": "of trousers"
+    },
+    {
+      "offset": 62,
+      "content": "破を",
+      "charStart": 197,
+      "charEnd": 199,
+      "transliteration": "yabure o",
+      "translation": "tears"
+    },
+    {
+      "offset": 63,
+      "content": "つヾり、",
+      "charStart": 199,
+      "charEnd": 203,
+      "transliteration": "tsuzuri",
+      "translation": "patching"
+    },
+    {
+      "offset": 64,
+      "content": "笠の",
+      "charStart": 203,
+      "charEnd": 205,
+      "transliteration": "kasa no",
+      "translation": "of sedge hat"
+    },
+    {
+      "offset": 65,
+      "content": "緒",
+      "charStart": 205,
+      "charEnd": 206,
+      "transliteration": "o",
+      "translation": "string"
+    },
+    {
+      "offset": 66,
+      "content": "付かえて、",
+      "charStart": 206,
+      "charEnd": 211,
+      "transliteration": "tsukaete",
+      "translation": "changing"
+    },
+    {
+      "offset": 67,
+      "content": "三里に",
+      "charStart": 211,
+      "charEnd": 214,
+      "transliteration": "sanri ni",
+      "translation": "at Sanri"
+    },
+    {
+      "offset": 68,
+      "content": "灸すゆるより、",
+      "charStart": 214,
+      "charEnd": 221,
+      "transliteration": "moxa suyuru yori",
+      "translation": "than burning moxa"
+    },
+    {
+      "offset": 69,
+      "content": "松島の",
+      "charStart": 221,
+      "charEnd": 224,
+      "transliteration": "Matsushima no",
+      "translation": "of Matsushima"
+    },
+    {
+      "offset": 70,
+      "content": "月",
+      "charStart": 224,
+      "charEnd": 225,
+      "transliteration": "tsuki",
+      "translation": "moon"
+    },
+    {
+      "offset": 71,
+      "content": "先",
+      "charStart": 225,
+      "charEnd": 226,
+      "transliteration": "saki",
+      "translation": "first"
+    },
+    {
+      "offset": 72,
+      "content": "心に",
+      "charStart": 226,
+      "charEnd": 228,
+      "transliteration": "kokoro ni",
+      "translation": "in heart"
+    },
+    {
+      "offset": 73,
+      "content": "かゝりて、",
+      "charStart": 228,
+      "charEnd": 233,
+      "transliteration": "kakarite",
+      "translation": "being fixed"
+    },
+    {
+      "offset": 74,
+      "content": "住る",
+      "charStart": 233,
+      "charEnd": 235,
+      "transliteration": "sumuru",
+      "translation": "dwelling"
+    },
+    {
+      "offset": 75,
+      "content": "方は",
+      "charStart": 235,
+      "charEnd": 237,
+      "transliteration": "hō wa",
+      "translation": "place"
+    },
+    {
+      "offset": 76,
+      "content": "人に",
+      "charStart": 237,
+      "charEnd": 239,
+      "transliteration": "hito ni",
+      "translation": "to someone"
+    },
+    {
+      "offset": 77,
+      "content": "譲り、",
+      "charStart": 239,
+      "charEnd": 242,
+      "transliteration": "yuzuri",
+      "translation": "handing over"
+    },
+    {
+      "offset": 78,
+      "content": "杉風が",
+      "charStart": 242,
+      "charEnd": 245,
+      "transliteration": "Sanpū ga",
+      "translation": "Sanpū's"
+    },
+    {
+      "offset": 79,
+      "content": "別墅に",
+      "charStart": 245,
+      "charEnd": 248,
+      "transliteration": "bessho ni",
+      "translation": "to villa"
+    },
+    {
+      "offset": 80,
+      "content": "移るに、",
+      "charStart": 248,
+      "charEnd": 252,
+      "transliteration": "utsuru ni",
+      "translation": "moving"
+    },
+    {
+      "offset": 81,
+      "content": "草の戸も",
+      "charStart": 0,
+      "charEnd": 4,
+      "transliteration": "kusa no to mo",
+      "translation": "even the grass-hut door"
+    },
+    {
+      "offset": 82,
+      "content": "住替る",
+      "charStart": 4,
+      "charEnd": 7,
+      "transliteration": "sumikaeru",
+      "translation": "changing dwellers"
+    },
+    {
+      "offset": 83,
+      "content": "代ぞ",
+      "charStart": 7,
+      "charEnd": 9,
+      "transliteration": "yo zo",
+      "translation": "is the era/generation"
+    },
+    {
+      "offset": 84,
+      "content": "ひなの家",
       "charStart": 9,
+      "charEnd": 13,
+      "transliteration": "hina no ie",
+      "translation": "dolls' house / rustic house"
+    },
+    {
+      "offset": 85,
+      "content": "面八句を",
+      "charStart": 0,
+      "charEnd": 4,
+      "transliteration": "omohachiku o",
+      "translation": "twenty-four-verse linked poem session"
+    },
+    {
+      "offset": 86,
+      "content": "庵の",
+      "charStart": 4,
+      "charEnd": 6,
+      "transliteration": "iori no",
+      "translation": "of the hut"
+    },
+    {
+      "offset": 87,
+      "content": "柱に",
+      "charStart": 6,
+      "charEnd": 8,
+      "transliteration": "hashira ni",
+      "translation": "on the pillar"
+    },
+    {
+      "offset": 88,
+      "content": "懸置。",
+      "charStart": 8,
       "charEnd": 11,
-      "transliteration": "shite",
-      "translation": "is"
+      "transliteration": "kake-oku",
+      "translation": "leaving hung up"
     }
   ],
   "glosses": [
@@ -71,13 +737,19 @@
       "id": "oku-opening",
       "start": 0,
       "end": 6,
-      "content": "月日は百代の過客にして — 'The moon and sun are travelers through a hundred generations.' A metaphor about the transient nature of time."
+      "content": "The famous opening passage of Bashō's Oku no Hosomichi establishing the transient nature of life as a journey."
     },
     {
-      "id": "oku-hyakudai",
-      "start": 2,
-      "end": 4,
-      "content": "百代の過客 — 'Passing guests of a hundred generations', suggesting ephemerality of life."
+      "id": "shirakawa-seki",
+      "start": 50,
+      "end": 52,
+      "content": "Shirakawa Barrier (白河の関) in northern Japan, a famous poetic place (utamakura) marking the gateway to the wild north."
+    },
+    {
+      "id": "haiku-kusano",
+      "start": 81,
+      "end": 84,
+      "content": "Bashō's departure haiku marking the shift of the grass hut to new inhabitants."
     }
   ]
 }
