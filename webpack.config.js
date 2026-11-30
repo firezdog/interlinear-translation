@@ -4,9 +4,9 @@ const webpack = require("webpack")
 const HtmlWebpackPlugin = require("html-webpack-plugin")
 const CopyPlugin = require("copy-webpack-plugin")
 require("dotenv").config()
-const { aiPassageMiddleware } = require("./dev/aiPassageMiddleware")
 
 const PASSAGE_KEY_RE = /^[a-z0-9-]+$/
+const { aiPassageMiddleware } = require("./dev/aiPassageMiddleware")
 const PAGE_RE = /^\d+$/
 const passagesRoot = path.resolve(__dirname, "public", "passages")
 

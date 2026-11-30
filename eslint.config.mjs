@@ -22,7 +22,7 @@ export default defineConfig([
     },
   },
   {
-    files: ["dev/**/*.{js,cjs}"],
+    files: ["dev/**/*.{js,cjs}", "src/passage/*.js"],
     languageOptions: { globals: globals.node },
     rules: { "@typescript-eslint/no-require-imports": "off" },
   },

@@ -20,7 +20,7 @@ Persistence remains per browser / per origin until a sync backend exists.
 
 ## AI-assisted passage authoring (beyond local create)
 
-Local create is shipped: `POST /api/ai/passage` on webpack-dev-server with `GEMINI_API_KEY` from `.env`; key never ships; production stays static.
+Local create is shipped: `POST /api/ai/passage` on webpack-dev-server with `GEMINI_API_KEY` from `.env`; key never ships; production stays static. **Annotate-only:** server owns source lines / `segment.text` / `token.content` / offsets; the model returns token `form` + translit/translation + glosses, then `assemblePassageFromAnnotation` builds the Passage.
 
 Still open for end users / productization:
 
@@ -32,7 +32,15 @@ Still open for end users / productization:
 
 **Open questions:** scope of assistance (full passage bootstrap vs. gloss suggestions only); whether agent features stay maintainer/dev-only or ship via BYOK.
 
-**Validation:** AI output must pass `assertPassage` (schema now; write-time semantic invariants next). Fail closed before Save.
+**Validation:** AI create assembles from annotation, then schema → write-time invariants (`checkPassageInvariants.js`) → source-fidelity, with one repair roundtrip. Client read/seed stays schema-only via `assertPassage`.
+
+**Open — Structure the AI server + shared validation (POC cleanup):** The local create path works, but the seams are getting messy:
+
+- Shared helpers live as CommonJS `.js` under `src/passage/` (`assemblePassageFromAnnotation.js`, `checkPassageInvariants.js`) so webpack-dev-server middleware can `require` them; ESLint needs a Node-globals carve-out; the middleware re-exports those helpers for tests.
+- Schema validation is duplicated: client `assertPassage` (TS + Ajv) and middleware `validatePassageJson` (separate Ajv compile of the same JSON Schema).
+- `dev/aiPassageMiddleware.js` owns HTTP, Gemini calls/retries, prompt/repair, assembly, and the full write-gate pipeline in one file.
+
+Prefer a clearer split later: one shared write-gate module (assemble → schema → invariants → source fidelity) usable from Node without dual Ajv / CJS-in-`src` hacks; keep Gemini + repair orchestration in a thin `dev/` (or future serverless) adapter. Coordinate with the Zod / read-vs-write notes below rather than inventing a third validation stack.
 
 ## Runtime validation (Zod / similar)
 
@@ -44,6 +52,4 @@ Hand-rolled type guards (e.g. catalog `isPassageListItem`) are more ceremony tha
 - Optionally migrate `Passage` off JSON Schema later if one library everywhere is worth it.
 - Goal: stop writing `typeof` / type-predicate cruft at fetch and IDB edges.
 
-**Read vs write validation:** Keep **read/seed** on schema only so stored or shipped JSON isn’t rejected for semantic rules. Restore deeper invariants (token `content` vs segment slice, contiguous segment partition, unique gloss ids, etc.) on **write/create** only — as a small follow-up.
-
-**Priority for AI:** `assertPassage` (and the write-time invariant layer) is the gate for model output — schema today, full invariants next. Keep the shared utility so middleware and clients stay aligned.
+**Read vs write validation:** Keep **read/seed** on schema only so stored or shipped JSON isn’t rejected for semantic rules. Write-time invariants live in `checkPassageInvariants.js` and gate AI create today; optionally call the same helper from store `write` later so manual/API writes share the gate.
