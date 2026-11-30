@@ -150,22 +150,28 @@ describe("App component", () => {
         expect(screen.getByText("光")).toBeInTheDocument();
     });
 
-    it("fills word and gloss panels on token click and clears on second click", async () => {
+    it("opens study expand under the paragraph on token click and clears on second click", async () => {
         read.mockResolvedValue(okuPassage);
         render(<App />);
 
         const token = await screen.findByText("百代");
         fireEvent.click(token);
 
-        expect(screen.getByText("full-line gloss")).toBeInTheDocument();
-        expect(screen.getByText("mid gloss")).toBeInTheDocument();
+        const expand = screen.getByLabelText("Study");
+        expect(expand).toBeInTheDocument();
+        expect(token.closest(".reading-para")).toContainElement(expand);
         expect(screen.getByLabelText("Word")).toHaveTextContent("百代");
         expect(screen.getByLabelText("Word")).toHaveTextContent("hyakudai");
 
+        fireEvent.click(screen.getByRole("tab", { name: "Commentary" }));
+        expect(screen.getByText("full-line gloss")).toBeInTheDocument();
+        expect(screen.getByText("mid gloss")).toBeInTheDocument();
+
         fireEvent.click(token);
+        expect(screen.queryByLabelText("Study")).not.toBeInTheDocument();
         expect(screen.queryByText("full-line gloss")).not.toBeInTheDocument();
         expect(screen.queryByText("mid gloss")).not.toBeInTheDocument();
-        expect(screen.getByLabelText("Word")).toHaveTextContent("—");
+        expect(screen.queryByLabelText("Word")).not.toBeInTheDocument();
     });
 
     it("highlights a gloss span when a gloss card is clicked", async () => {
@@ -173,6 +179,7 @@ describe("App component", () => {
         render(<App />);
 
         fireEvent.click(await screen.findByText("百代"));
+        fireEvent.click(screen.getByRole("tab", { name: "Commentary" }));
         fireEvent.click(screen.getByText("mid gloss"));
 
         const focused = screen.getByText("mid gloss").closest(".gloss-card");
@@ -205,12 +212,14 @@ describe("App component", () => {
 
         const token = await screen.findByText("百代");
         fireEvent.click(token);
+        fireEvent.click(screen.getByRole("tab", { name: "Commentary" }));
         expect(screen.getByText("mid gloss")).toBeInTheDocument();
 
         fireEvent.change(screen.getByRole("combobox"), { target: { value: "ovid" } });
 
         expect(await screen.findByText("In")).toBeInTheDocument();
         expect(screen.queryByText("mid gloss")).not.toBeInTheDocument();
+        expect(screen.queryByLabelText("Study")).not.toBeInTheDocument();
         expect(screen.queryByText("百代")).not.toBeInTheDocument();
     });
 
@@ -238,8 +247,10 @@ describe("App component", () => {
             ?.querySelectorAll("button.tok");
         expect(readingBtns).toHaveLength(3);
         readingBtns?.forEach((btn) => expect(btn).toHaveClass("tok-in-span"));
-        expect(screen.getByText(/Span: 月日は百代/)).toBeInTheDocument();
         expect(screen.getByText("Selected span")).toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole("tab", { name: "Commentary" }));
+        expect(screen.getByText(/Span: 月日は百代/)).toBeInTheDocument();
     });
 
     it("adds an in-memory gloss for the selected range", async () => {
@@ -254,6 +265,7 @@ describe("App component", () => {
         const last = screen.getByText("光");
         fireEvent.click(first);
         fireEvent.click(last, { shiftKey: true });
+        fireEvent.click(screen.getByRole("tab", { name: "Commentary" }));
 
         fireEvent.change(screen.getByLabelText("New gloss commentary"), {
             target: { value: "opening line" },
@@ -275,6 +287,7 @@ describe("App component", () => {
         render(<App />);
 
         fireEvent.click(await screen.findByRole("button", { name: "百代" }));
+        fireEvent.click(screen.getByRole("tab", { name: "Commentary" }));
         fireEvent.click(screen.getByText("mid gloss"));
 
         const focused = screen.getByText("mid gloss").closest(".gloss-card")!;
@@ -342,6 +355,7 @@ describe("App component", () => {
         expect(toolbarSave).toBeDisabled();
 
         fireEvent.click(screen.getByRole("button", { name: "百代" }));
+        fireEvent.click(screen.getByRole("tab", { name: "Commentary" }));
         fireEvent.click(screen.getByText("mid gloss"));
         const focused = screen.getByText("mid gloss").closest(".gloss-card")!;
         fireEvent.click(focused.querySelector("button.field-edit-btn")!);

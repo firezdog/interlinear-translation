@@ -144,9 +144,7 @@ describe("GlossPanel", () => {
         rectSpy.mockRestore();
     });
 
-    it("scrolls the gloss list into view when a covered token is selected", () => {
-        const rectSpy = mockPanelAndCardRects(0, 100, 180, 240);
-
+    it("pins the panel to the top (tightest gloss) when a covered token is selected", () => {
         const { rerender, container } = render(
             <GlossPanel
                 index={indexPassage(passage)}
@@ -161,7 +159,7 @@ describe("GlossPanel", () => {
         );
 
         const panel = container.querySelector(".panel-body") as HTMLElement;
-        panel.scrollTop = 0;
+        panel.scrollTop = 240;
 
         rerender(
             <GlossPanel
@@ -176,8 +174,45 @@ describe("GlossPanel", () => {
             />
         );
 
-        expect(panel.scrollTop).toBe(172);
-        rectSpy.mockRestore();
+        expect(panel.scrollTop).toBe(0);
+        expect(screen.getAllByRole("button").find((b) =>
+            b.classList.contains("gloss-card")
+        )).toHaveTextContent("mid gloss");
+    });
+
+    it("re-pins to the top when the commentary pane is revealed", () => {
+        const { rerender, container } = render(
+            <GlossPanel
+                index={indexPassage(passage)}
+                glosses={glosses}
+                selectedToken={2}
+                selectionRange={{ start: 2, end: 2 }}
+                focusedGloss={null}
+                revealKey="interlinear"
+                onSelectGloss={() => {}}
+                onAddGloss={() => {}}
+                onUpdateGloss={() => {}}
+            />
+        );
+
+        const panel = container.querySelector(".panel-body") as HTMLElement;
+        panel.scrollTop = 180;
+
+        rerender(
+            <GlossPanel
+                index={indexPassage(passage)}
+                glosses={glosses}
+                selectedToken={2}
+                selectionRange={{ start: 2, end: 2 }}
+                focusedGloss={null}
+                revealKey="commentary"
+                onSelectGloss={() => {}}
+                onAddGloss={() => {}}
+                onUpdateGloss={() => {}}
+            />
+        );
+
+        expect(panel.scrollTop).toBe(0);
     });
 
     it("shows compose form for a selection range and submits gloss text", () => {

@@ -1,10 +1,20 @@
 # Backlog
 
+## Reading UX
+
+**Shipped:** Inline-expand study (see `.cursor/plans/inline_expand_reader_ux.plan.md`). Tap a token → `StudyExpand` under that paragraph; phone tabs Interlinear / Commentary; desktop shows both panes. Side rail retired; poem lines hug content width; gloss panel pins to the tightest card without document jump.
+
+**Open — Word panel:** `WordPanel` still sits at the top of the expand for inline edit of transliteration / literal. For reading it duplicates the selected interlinear unit. Decide whether to keep it as the edit surface, fold edit into the pressed study unit (long-press / Edit), or drop token editing from the expand until authoring UX is redesigned.
+
+**Open — Flowing interlinear pane:** `LineStudyPanel` still uses vertical per-token cards (`.study-unit`), which feels blocky next to the reading column’s continuous orig + translit lines. Orig / translit / literal share token order, so the pane can use the same flowing-subline model (2–3 inline rows) instead of column stacks — small change (~`LineStudyPanel.tsx` + CSS). Main awkward case is a single-token select in a long prose segment (gloss focus and shift-selection already narrow the range).
+
+Other reading polish left out of that plan (bottom-sheet / overlay, authoring compose inside the expand) stays deferred unless place-keeping or edit flow demands it.
+
 ## PassageStore follow-ups
 
 **Catalog upsert API:** Today `write(..., meta?: { name })` optionally upserts the picker row — workable, easy to misuse. Prefer later either split `save` vs `create`/`upsertCatalog`, or a display title on the passage so write can refresh catalog from the document.
 
-**Optional:** `localStorage` for light UI prefs (last selected passage, transliteration toggle, etc.).
+**Optional:** `localStorage` for light UI prefs (last selected passage, transliteration toggle, etc.). Still relevant after inline expand — prefs like last selected passage and default study tab (Interlinear vs Commentary) would help on phone.
 
 Persistence remains per browser / per origin until a sync backend exists.
 

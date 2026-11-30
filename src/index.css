@@ -1,11 +1,8 @@
 @import "tailwindcss";
 
 @theme {
-  --spacing-study-rail-top: 0.75rem;
   --spacing-passage-toolbar: 2.75rem;
-  --container-reading: 40rem;
-  --container-rail: 22rem;
-  --spacing-layout-gap: 1rem;
+  --container-reading: 42rem;
   --text-tok-orig: 1.22rem;
   --text-tok-translit: 0.78rem;
   --text-study-orig: 1.18rem;
@@ -22,6 +19,7 @@
   --color-panel-body: #78716c;
   --color-page: #f7f5f0;
   --color-passage-bg: #fffef9;
+  --color-expand-bg: #fafaf9;
 }
 
 body {
@@ -43,20 +41,10 @@ body {
   border-bottom: 1px solid var(--color-panel-border);
 }
 
-.study-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(16rem, var(--container-rail));
-  gap: var(--spacing-layout-gap);
-  align-items: start;
+.reading-layout {
   width: 100%;
-  max-width: 68rem;
+  max-width: var(--container-reading);
   margin-inline: auto;
-}
-
-@media (max-width: 860px) {
-  .study-layout {
-    grid-template-columns: 1fr;
-  }
 }
 
 .reading-column {
@@ -97,6 +85,8 @@ body {
   font-optical-sizing: auto;
   line-height: 1.65;
   letter-spacing: 0.01em;
+  width: max-content;
+  max-width: 100%;
 }
 
 .translit-subline {
@@ -155,15 +145,75 @@ button.tok.tok-in-span[aria-pressed="true"] {
   background: var(--color-tok-selected);
 }
 
-.study-rail {
+.study-expand {
+  margin: 0.45rem 0 0.85rem;
+  padding: 0.7rem 0.75rem;
+  background: var(--color-expand-bg);
+  border: 1px solid var(--color-panel-border);
+  border-radius: 8px;
+  width: 100%;
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
+  gap: 0.55rem;
+}
+
+.study-expand-tabs {
+  display: flex;
+  gap: 0.25rem;
+  border-bottom: 1px solid var(--color-panel-border);
+}
+
+.study-expand-tab {
+  margin: 0 0 -1px;
+  padding: 0.35rem 0.65rem;
+  border: 1px solid transparent;
+  border-bottom: none;
+  border-radius: 6px 6px 0 0;
+  background: transparent;
+  color: var(--color-panel-muted);
+  font: inherit;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+
+.study-expand-tab.is-on {
+  background: #fff;
+  border-color: var(--color-panel-border);
+  color: #1c1917;
+}
+
+.study-expand-panels {
+  display: grid;
   gap: 0.75rem;
-  position: sticky;
-  top: calc(var(--spacing-passage-toolbar) + var(--spacing-study-rail-top));
-  height: calc(100vh - var(--spacing-passage-toolbar) - 5rem);
-  max-height: 46rem;
-  min-height: 28rem;
+}
+
+.study-expand-pane-commentary {
+  display: none;
+}
+
+.study-expand[data-tab="commentary"] .study-expand-pane-commentary {
+  display: block;
+}
+
+.study-expand[data-tab="commentary"] .study-expand-pane-interlinear {
+  display: none;
+}
+
+@media (min-width: 861px) {
+  .study-expand-tabs {
+    display: none;
+  }
+
+  .study-expand-panels {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .study-expand .study-expand-pane-interlinear,
+  .study-expand .study-expand-pane-commentary {
+    display: block;
+  }
 }
 
 .study-panel {
@@ -175,18 +225,6 @@ button.tok.tok-in-span[aria-pressed="true"] {
   display: flex;
   flex-direction: column;
   min-height: 0;
-}
-
-.study-panel-study {
-  flex: 1.15 1 0;
-}
-
-.study-panel-word {
-  flex: 0 0 auto;
-}
-
-.study-panel-gloss {
-  flex: 1.25 1 0;
 }
 
 .study-panel h2 {
@@ -210,13 +248,18 @@ button.tok.tok-in-span[aria-pressed="true"] {
   flex: 0 0 auto;
 }
 
-.study-panel-word .panel-body {
-  /* Tall enough for 3 rows with full "Transliteration" label; fixed to avoid CLS.
-     Scroll when edit UI expands beyond the slot. */
-  height: 6.5rem;
-  flex: 0 0 6.5rem;
-  overflow: auto;
-  overscroll-behavior: contain;
+.study-panel-study .panel-body {
+  max-height: 14rem;
+}
+
+.study-panel-gloss .panel-body {
+  max-height: 16rem;
+}
+
+.study-expand .study-panel-word .panel-body {
+  height: auto;
+  max-height: none;
+  overflow: visible;
 }
 
 .panel-empty {

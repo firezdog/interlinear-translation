@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from "react";
+import React from "react";
 import { Token } from "@/passage/types";
 import {
     tokenIdInRange,
@@ -20,16 +20,6 @@ function LineStudyPanel({
     glossFocused: boolean;
     onSelectToken: (offset: number, opts?: SelectTokenOpts) => void;
 }) {
-    const selectedRef = useRef<HTMLButtonElement | null>(null);
-
-    useEffect(() => {
-        if (selectedToken < 0) return;
-        selectedRef.current?.scrollIntoView({
-            block: "nearest",
-            inline: "nearest",
-        });
-    }, [selectedToken, tokens]);
-
     const caption = glossFocused
         ? "Gloss span (aligned study)"
         : highlightRange && highlightRange.start !== highlightRange.end
@@ -53,11 +43,6 @@ function LineStudyPanel({
                         {tokens.map((token) => (
                             <button
                                 key={token.offset}
-                                ref={
-                                    selectedToken === token.offset
-                                        ? selectedRef
-                                        : undefined
-                                }
                                 type="button"
                                 className={`study-unit${
                                     highlightRange &&

@@ -6,7 +6,6 @@ import type { PassageListItem } from "@/clients/types";
 import { indexPassage } from "@/passage/indexPassage";
 import { studyTokensFor } from "@/passage/projectPassage";
 import { ReadingColumn } from "@/components/ReadingColumn";
-import { StudyRail } from "@/components/StudyRail";
 import {
     CreatePassageDialog,
     type CreatePassageResult,
@@ -309,7 +308,7 @@ function App() {
                     </span>
                 ) : null}
             </div>
-            <div className="study-layout my-4">
+            <div className="reading-layout my-4">
                 {index ? (
                     <ReadingColumn
                         index={index}
@@ -317,23 +316,17 @@ function App() {
                         highlightRange={highlightRange}
                         showTransliteration={showTransliteration}
                         onSelectToken={onSelectToken}
+                        studyTokens={studyTokens}
+                        wordToken={wordToken}
+                        selectedGlosses={selectedGlosses}
+                        selectionRange={selectionRange}
+                        focusedGloss={focusedGloss}
+                        onSelectGloss={onSelectGloss}
+                        onAddGloss={onAddGloss}
+                        onUpdateGloss={onUpdateGloss}
+                        onUpdateToken={onUpdateToken}
                     />
                 ) : null}
-                <StudyRail
-                    studyTokens={studyTokens}
-                    wordToken={wordToken}
-                    index={index}
-                    selectedGlosses={selectedGlosses}
-                    selectedToken={selectedToken}
-                    selectionRange={selectionRange}
-                    highlightRange={highlightRange}
-                    focusedGloss={focusedGloss}
-                    onSelectToken={onSelectToken}
-                    onSelectGloss={onSelectGloss}
-                    onAddGloss={onAddGloss}
-                    onUpdateGloss={onUpdateGloss}
-                    onUpdateToken={onUpdateToken}
-                />
             </div>
             <CreatePassageDialog
                 open={createOpen}

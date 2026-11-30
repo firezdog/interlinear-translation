@@ -9,6 +9,7 @@ function GlossPanel({
     selectedToken,
     selectionRange,
     focusedGloss,
+    revealKey,
     onSelectGloss,
     onAddGloss,
     onUpdateGloss,
@@ -18,6 +19,8 @@ function GlossPanel({
     selectedToken: number;
     selectionRange: TokenRange | null;
     focusedGloss: Gloss | null;
+    /** Bumps when the commentary pane becomes the active study tab (phone). */
+    revealKey?: string | number;
     onSelectGloss: (gloss: Gloss) => void;
     onAddGloss: (content: string) => void;
     onUpdateGloss: (id: string, content: string) => void;
@@ -60,28 +63,37 @@ function GlossPanel({
 
     useEffect(() => {
         if (selectedToken < 0 || ordered.length === 0) return;
-        const target =
-            (focusedGloss && focusedCardRef.current) ||
-            glossListRef.current?.querySelector<HTMLElement>(".gloss-card");
-        if (!target) return;
+        const panel = glossListRef.current?.closest(".panel-body");
+        if (!(panel instanceof HTMLElement)) return;
 
-        const panel = target.closest(".panel-body");
-        if (panel instanceof HTMLElement) {
-            const targetRect = target.getBoundingClientRect();
-            const panelRect = panel.getBoundingClientRect();
-            const above = targetRect.top < panelRect.top + 4;
-            const below = targetRect.bottom > panelRect.bottom - 4;
-            if (above || below) {
-                panel.scrollTop += targetRect.top - panelRect.top - 8;
-            }
+        // Skip while the commentary pane is display:none (phone Interlinear tab).
+        // revealKey re-runs this when that tab becomes active.
+        for (
+            let el: HTMLElement | null = panel;
+            el;
+            el = el.parentElement
+        ) {
+            if (getComputedStyle(el).display === "none") return;
+        }
+
+        // Tightest-first list: with no focused card, pin to the top so the
+        // narrowest gloss is in view as soon as the reader looks here.
+        if (!focusedGloss) {
+            panel.scrollTop = 0;
             return;
         }
 
-        target.scrollIntoView({
-            block: "nearest",
-            inline: "nearest",
-        });
-    }, [selectedToken, focusedGloss, ordered]);
+        const target = focusedCardRef.current;
+        if (!target) return;
+
+        const targetRect = target.getBoundingClientRect();
+        const panelRect = panel.getBoundingClientRect();
+        const above = targetRect.top < panelRect.top + 4;
+        const below = targetRect.bottom > panelRect.bottom - 4;
+        if (above || below) {
+            panel.scrollTop += targetRect.top - panelRect.top - 8;
+        }
+    }, [selectedToken, focusedGloss, ordered, revealKey]);
 
     const draftSpan =
         selectionRange != null
