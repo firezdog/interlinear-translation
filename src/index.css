@@ -45,6 +45,8 @@ body {
   width: 100%;
   max-width: var(--container-reading);
   margin-inline: auto;
+  min-width: 0;
+  overflow-x: clip;
 }
 
 .reading-column {
@@ -54,6 +56,7 @@ body {
   padding: 1rem 1.1rem;
   max-width: 100%;
   min-width: 0;
+  overflow-x: clip;
 }
 
 .reading-para {
@@ -152,10 +155,14 @@ button.tok.tok-in-span[aria-pressed="true"] {
   border: 1px solid var(--color-panel-border);
   border-radius: 8px;
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
   gap: 0.55rem;
+  /* Clip horizontal bleed without creating a nested vertical scrollport. */
+  overflow-x: clip;
 }
 
 .study-expand-tabs {
@@ -186,9 +193,18 @@ button.tok.tok-in-span[aria-pressed="true"] {
 .study-expand-panels {
   display: grid;
   gap: 0.75rem;
+  min-width: 0;
 }
 
-.study-expand-pane-commentary {
+.study-expand-pane-interlinear,
+.study-expand-pane-commentary,
+.study-expand-pane-word {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.study-expand-pane-commentary,
+.study-expand-pane-word {
   display: none;
 }
 
@@ -196,8 +212,13 @@ button.tok.tok-in-span[aria-pressed="true"] {
   display: block;
 }
 
-.study-expand[data-tab="commentary"] .study-expand-pane-interlinear {
+.study-expand[data-tab="commentary"] .study-expand-pane-interlinear,
+.study-expand[data-tab="word"] .study-expand-pane-interlinear {
   display: none;
+}
+
+.study-expand[data-tab="word"] .study-expand-pane-word {
+  display: block;
 }
 
 @media (min-width: 861px) {
@@ -207,12 +228,58 @@ button.tok.tok-in-span[aria-pressed="true"] {
 
   .study-expand-panels {
     grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    grid-template-areas:
+      "word word"
+      "interlinear commentary";
     align-items: start;
+    gap: 0.55rem 0.75rem;
   }
 
-  .study-expand .study-expand-pane-interlinear,
-  .study-expand .study-expand-pane-commentary {
+  .study-expand-pane-word {
+    grid-area: word;
     display: block;
+  }
+
+  .study-expand-pane-interlinear {
+    grid-area: interlinear;
+    display: block;
+  }
+
+  .study-expand-pane-commentary {
+    grid-area: commentary;
+    display: block;
+  }
+
+  /* Compact edit strip — don’t compete with the two study panes. */
+  .study-expand .study-panel-word {
+    padding: 0.45rem 0.65rem;
+  }
+
+  .study-expand .study-panel-word h2 {
+    margin-bottom: 0.25rem;
+  }
+
+  .study-expand .study-panel-word .word-rows {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    column-gap: 0.75rem;
+    row-gap: 0.2rem;
+  }
+
+  .study-expand .study-panel-word .word-rows .row {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+    padding: 0.15rem 0;
+    border-bottom: none;
+  }
+
+  .study-expand .study-panel-word .word-rows .lab {
+    font-size: 0.6rem;
+  }
+
+  .study-expand .study-panel-word .word-rows .val {
+    font-size: 0.9rem;
   }
 }
 
@@ -224,7 +291,10 @@ button.tok.tok-in-span[aria-pressed="true"] {
   font-family: var(--font-ui);
   display: flex;
   flex-direction: column;
+  min-width: 0;
+  max-width: 100%;
   min-height: 0;
+  box-sizing: border-box;
 }
 
 .study-panel h2 {
@@ -240,26 +310,20 @@ button.tok.tok-in-span[aria-pressed="true"] {
 .panel-body {
   flex: 1 1 auto;
   min-height: 0;
-  overflow: auto;
-  overscroll-behavior: contain;
+}
+
+/*
+ * Expand lives in document flow — grow with content and let the page scroll.
+ * Nested overflow + overscroll-behavior:contain trapped wheel/touch inside
+ * the panel with no clean escape back to page scroll.
+ */
+.study-expand .panel-body {
+  max-height: none;
+  overflow: visible;
 }
 
 .study-panel-study .panel-meta {
   flex: 0 0 auto;
-}
-
-.study-panel-study .panel-body {
-  max-height: 14rem;
-}
-
-.study-panel-gloss .panel-body {
-  max-height: 16rem;
-}
-
-.study-expand .study-panel-word .panel-body {
-  height: auto;
-  max-height: none;
-  overflow: visible;
 }
 
 .panel-empty {
@@ -281,8 +345,9 @@ button.tok.tok-in-span[aria-pressed="true"] {
   flex-wrap: wrap;
   gap: 0.65rem 0.85rem;
   align-items: flex-start;
-  /* Fill the panel and wrap; panel-body scrolls when rows exceed the rail slot. */
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
   box-sizing: border-box;
   padding-bottom: 0.25rem;
 }
@@ -409,11 +474,16 @@ button.tok.tok-in-span[aria-pressed="true"] {
   display: flex;
   flex-direction: column;
   gap: 0.55rem;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .gloss-card {
   display: block;
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   padding: 0.45rem 0.5rem;
   background: #fafaf9;
   border: 1px solid var(--color-panel-border);
@@ -422,6 +492,9 @@ button.tok.tok-in-span[aria-pressed="true"] {
   text-align: left;
   font: inherit;
   color: inherit;
+  /* <button> gloss cards otherwise keep an intrinsic min width from content. */
+  overflow-x: clip;
+  overflow-wrap: anywhere;
 }
 
 .gloss-card:hover {
@@ -437,6 +510,9 @@ button.tok.tok-in-span[aria-pressed="true"] {
 .gloss-card-span-toggle {
   display: block;
   width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
   padding: 0;
   border: none;
   background: transparent;
@@ -444,7 +520,6 @@ button.tok.tok-in-span[aria-pressed="true"] {
   font-size: 0.78rem;
   color: var(--color-panel-body);
   margin-bottom: 0.25rem;
-  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -458,7 +533,10 @@ button.tok.tok-in-span[aria-pressed="true"] {
 
 .gloss-card-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.45rem;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .gloss-card .body {
@@ -467,12 +545,15 @@ button.tok.tok-in-span[aria-pressed="true"] {
   font-optical-sizing: auto;
   color: #292524;
   line-height: 1.5;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .gloss-hint {
   margin: 0 0 0.45rem;
   font-size: 0.72rem;
   color: var(--color-panel-muted);
+  overflow-wrap: anywhere;
 }
 
 .gloss-list + .gloss-compose,
@@ -489,6 +570,9 @@ button.tok.tok-in-span[aria-pressed="true"] {
 
 .gloss-compose-input {
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   padding: 0.45rem 0.5rem;
   border: 1px solid var(--color-panel-border);
   border-radius: 6px;

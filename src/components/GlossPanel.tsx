@@ -29,7 +29,6 @@ function GlossPanel({
     const [editing, setEditing] = useState(false);
     const [editDraft, setEditDraft] = useState("");
     const focusedCardRef = useRef<HTMLDivElement | null>(null);
-    const glossListRef = useRef<HTMLDivElement | null>(null);
 
     useEffect(() => {
         if (!selectionRange) setDraft("");
@@ -62,37 +61,22 @@ function GlossPanel({
     }, [focusedGloss]);
 
     useEffect(() => {
-        if (selectedToken < 0 || ordered.length === 0) return;
-        const panel = glossListRef.current?.closest(".panel-body");
-        if (!(panel instanceof HTMLElement)) return;
+        if (!focusedGloss || selectedToken < 0) return;
+        const target = focusedCardRef.current;
+        if (!target) return;
 
         // Skip while the commentary pane is display:none (phone Interlinear tab).
         // revealKey re-runs this when that tab becomes active.
         for (
-            let el: HTMLElement | null = panel;
+            let el: HTMLElement | null = target;
             el;
             el = el.parentElement
         ) {
             if (getComputedStyle(el).display === "none") return;
         }
 
-        // Tightest-first list: with no focused card, pin to the top so the
-        // narrowest gloss is in view as soon as the reader looks here.
-        if (!focusedGloss) {
-            panel.scrollTop = 0;
-            return;
-        }
-
-        const target = focusedCardRef.current;
-        if (!target) return;
-
-        const targetRect = target.getBoundingClientRect();
-        const panelRect = panel.getBoundingClientRect();
-        const above = targetRect.top < panelRect.top + 4;
-        const below = targetRect.bottom > panelRect.bottom - 4;
-        if (above || below) {
-            panel.scrollTop += targetRect.top - panelRect.top - 8;
-        }
+        // Page is the scroll container; nearest avoids jumping when already visible.
+        target.scrollIntoView({ block: "nearest", inline: "nearest" });
     }, [selectedToken, focusedGloss, ordered, revealKey]);
 
     const draftSpan =
@@ -145,7 +129,7 @@ function GlossPanel({
                                 ? `${ordered.length} glosses · tightest first · click a card to highlight its full span`
                                 : "Click the card to highlight this gloss’s full span in the text"}
                         </p>
-                        <div className="gloss-list" ref={glossListRef}>
+                        <div className="gloss-list">
                             {ordered.map((g) => {
                                 const isFocus = focusedGloss?.id === g.id;
                                 if (isFocus) {

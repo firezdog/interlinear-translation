@@ -33,7 +33,7 @@ describe("LineStudyPanel", () => {
                 onSelectToken={() => {}}
             />
         );
-        expect(screen.getByText("Paragraph in focus")).toBeInTheDocument();
+        expect(screen.getByText("Nearby context")).toBeInTheDocument();
         expect(screen.getByText("月日")).toBeInTheDocument();
         expect(screen.getByText("tsukihi")).toBeInTheDocument();
         expect(screen.getByText("moon / sun")).toBeInTheDocument();
@@ -65,5 +65,36 @@ describe("LineStudyPanel", () => {
             />
         );
         expect(screen.getByText("Gloss span (aligned study)")).toBeInTheDocument();
+    });
+
+    it("scrolls the selected study unit into view on the page", () => {
+        const scrollSpy = jest.spyOn(Element.prototype, "scrollIntoView");
+
+        const { rerender } = render(
+            <LineStudyPanel
+                tokens={tokens}
+                selectedToken={0}
+                highlightRange={{ start: 0, end: 0 }}
+                glossFocused={false}
+                onSelectToken={() => {}}
+            />
+        );
+
+        scrollSpy.mockClear();
+        rerender(
+            <LineStudyPanel
+                tokens={tokens}
+                selectedToken={1}
+                highlightRange={{ start: 1, end: 1 }}
+                glossFocused={false}
+                onSelectToken={() => {}}
+            />
+        );
+
+        expect(scrollSpy).toHaveBeenCalledWith({
+            block: "nearest",
+            inline: "nearest",
+        });
+        scrollSpy.mockRestore();
     });
 });

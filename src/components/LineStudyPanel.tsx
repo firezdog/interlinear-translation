@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import { Token } from "@/passage/types";
 import {
     tokenIdInRange,
@@ -11,6 +11,7 @@ function LineStudyPanel({
     selectedToken,
     highlightRange,
     glossFocused,
+    revealKey,
     onSelectToken,
 }: {
     tokens: Token[];
@@ -18,15 +19,38 @@ function LineStudyPanel({
     highlightRange: TokenRange | null;
     /** True when highlight comes from a focused gloss (caption wording). */
     glossFocused: boolean;
+    /** Bumps when the interlinear pane becomes the active study tab (phone). */
+    revealKey?: string | number;
     onSelectToken: (offset: number, opts?: SelectTokenOpts) => void;
 }) {
+    const selectedUnitRef = useRef<HTMLButtonElement | null>(null);
+
     const caption = glossFocused
         ? "Gloss span (aligned study)"
         : highlightRange && highlightRange.start !== highlightRange.end
           ? "Selected span"
           : tokens.length > 0
-            ? "Paragraph in focus"
+            ? "Nearby context"
             : "\u00a0";
+
+    useEffect(() => {
+        if (selectedToken < 0 || tokens.length === 0) return;
+        const target = selectedUnitRef.current;
+        if (!target) return;
+
+        // Skip while the interlinear pane is display:none (phone Commentary tab).
+        // revealKey re-runs this when that tab becomes active.
+        for (
+            let el: HTMLElement | null = target;
+            el;
+            el = el.parentElement
+        ) {
+            if (getComputedStyle(el).display === "none") return;
+        }
+
+        // Page is the scroll container; nearest avoids jumping when already visible.
+        target.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }, [selectedToken, tokens, revealKey]);
 
     return (
         <section className="study-panel study-panel-study" aria-label="Line study">
@@ -35,7 +59,7 @@ function LineStudyPanel({
             <div className="panel-body">
                 {tokens.length === 0 ? (
                     <p className="panel-empty">
-                        Click a unit for its paragraph, or a gloss card for that gloss’s
+                        Click a unit for nearby context, or a gloss card for that gloss’s
                         full span—aligned original / transliteration / literal.
                     </p>
                 ) : (
@@ -43,6 +67,11 @@ function LineStudyPanel({
                         {tokens.map((token) => (
                             <button
                                 key={token.offset}
+                                ref={
+                                    selectedToken === token.offset
+                                        ? selectedUnitRef
+                                        : undefined
+                                }
                                 type="button"
                                 className={`study-unit${
                                     highlightRange &&

@@ -6,7 +6,7 @@ import { WordPanel } from "@/components/WordPanel";
 import { GlossPanel } from "@/components/GlossPanel";
 import type { SelectTokenOpts, TokenRange } from "@/passage/selection";
 
-type StudyTab = "interlinear" | "commentary";
+type StudyTab = "interlinear" | "commentary" | "word";
 
 function StudyExpand({
     studyTokens,
@@ -48,7 +48,6 @@ function StudyExpand({
             data-tab={tab}
             aria-label="Study"
         >
-            <WordPanel token={wordToken} onUpdateToken={onUpdateToken} />
             <div className="study-expand-tabs" role="tablist" aria-label="Study view">
                 <button
                     type="button"
@@ -68,6 +67,15 @@ function StudyExpand({
                 >
                     Commentary
                 </button>
+                <button
+                    type="button"
+                    role="tab"
+                    className={`study-expand-tab${tab === "word" ? " is-on" : ""}`}
+                    aria-selected={tab === "word"}
+                    onClick={() => setTab("word")}
+                >
+                    Word
+                </button>
             </div>
             <div className="study-expand-panels">
                 <div className="study-expand-pane study-expand-pane-interlinear">
@@ -76,6 +84,7 @@ function StudyExpand({
                         selectedToken={selectedToken}
                         highlightRange={highlightRange}
                         glossFocused={focusedGloss != null}
+                        revealKey={tab}
                         onSelectToken={onSelectToken}
                     />
                 </div>
@@ -91,6 +100,9 @@ function StudyExpand({
                         onAddGloss={onAddGloss}
                         onUpdateGloss={onUpdateGloss}
                     />
+                </div>
+                <div className="study-expand-pane study-expand-pane-word">
+                    <WordPanel token={wordToken} onUpdateToken={onUpdateToken} />
                 </div>
             </div>
         </aside>

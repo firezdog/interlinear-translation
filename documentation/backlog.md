@@ -2,11 +2,11 @@
 
 ## Reading UX
 
-**Shipped:** Inline-expand study (see `.cursor/plans/inline_expand_reader_ux.plan.md`). Tap a token → `StudyExpand` under that paragraph; phone tabs Interlinear / Commentary; desktop shows both panes. Side rail retired; poem lines hug content width; gloss panel pins to the tightest card without document jump.
+**Shipped:** Inline-expand study (see `.cursor/plans/inline_expand_reader_ux.plan.md`). Tap a token → expand under that word (paragraph splits after the focused token); phone tabs Interlinear / Commentary / Word; desktop shows Interlinear + Commentary with a compact Word strip. Line study defaults to a ~sentence window (`STUDY_WINDOW_MAX_CHARS`); gloss focus / shift-selection keep explicit spans. Page is the only scroll container (no nested panel scroll); horizontal bleed clipped (`overflow-x: clip`) so commentary can’t force side-scroll. Side rail retired; poem lines hug content width.
 
-**Open — Word panel:** `WordPanel` still sits at the top of the expand for inline edit of transliteration / literal. For reading it duplicates the selected interlinear unit. Decide whether to keep it as the edit surface, fold edit into the pressed study unit (long-press / Edit), or drop token editing from the expand until authoring UX is redesigned.
+**Open — Word panel:** Word is a phone tab + compact desktop strip, but for reading it still duplicates the selected interlinear unit. Decide whether to keep it as the edit surface, fold edit into the pressed study unit (long-press / Edit), or drop token editing from the expand until authoring UX is redesigned.
 
-**Open — Flowing interlinear pane:** `LineStudyPanel` still uses vertical per-token cards (`.study-unit`), which feels blocky next to the reading column’s continuous orig + translit lines. Orig / translit / literal share token order, so the pane can use the same flowing-subline model (2–3 inline rows) instead of column stacks — small change (~`LineStudyPanel.tsx` + CSS). Main awkward case is a single-token select in a long prose segment (gloss focus and shift-selection already narrow the range).
+**Open — Flowing interlinear pane:** `LineStudyPanel` still uses vertical per-token cards (`.study-unit`), which feels blocky next to the reading column’s continuous orig + translit lines. Orig / translit / literal share token order, so the pane can use the same flowing-subline model (2–3 inline rows) instead of column stacks — small change (~`LineStudyPanel.tsx` + CSS).
 
 Other reading polish left out of that plan (bottom-sheet / overlay, authoring compose inside the expand) stays deferred unless place-keeping or edit flow demands it.
 

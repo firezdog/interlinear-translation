@@ -150,16 +150,32 @@ describe("App component", () => {
         expect(screen.getByText("光")).toBeInTheDocument();
     });
 
-    it("opens study expand under the paragraph on token click and clears on second click", async () => {
+    it("opens study expand under the tapped word and clears on second click", async () => {
         read.mockResolvedValue(okuPassage);
         render(<App />);
 
-        const token = await screen.findByText("百代");
-        fireEvent.click(token);
+        const mid = await screen.findByRole("button", { name: "は" });
+        fireEvent.click(mid);
 
         const expand = screen.getByLabelText("Study");
+        const later = screen.getByRole("button", { name: "百代" });
         expect(expand).toBeInTheDocument();
-        expect(token.closest(".reading-para")).toContainElement(expand);
+        expect(mid.closest(".reading-para")).toContainElement(expand);
+        // Expand sits after the focused token and before the rest of the line.
+        expect(
+            mid.compareDocumentPosition(expand) &
+                Node.DOCUMENT_POSITION_FOLLOWING
+        ).toBeTruthy();
+        expect(
+            expand.compareDocumentPosition(later) &
+                Node.DOCUMENT_POSITION_FOLLOWING
+        ).toBeTruthy();
+        fireEvent.click(screen.getByRole("tab", { name: "Word" }));
+        expect(screen.getByLabelText("Word")).toHaveTextContent("は");
+        expect(screen.getByLabelText("Word")).toHaveTextContent("wa");
+
+        fireEvent.click(later);
+        fireEvent.click(screen.getByRole("tab", { name: "Word" }));
         expect(screen.getByLabelText("Word")).toHaveTextContent("百代");
         expect(screen.getByLabelText("Word")).toHaveTextContent("hyakudai");
 
@@ -167,7 +183,7 @@ describe("App component", () => {
         expect(screen.getByText("full-line gloss")).toBeInTheDocument();
         expect(screen.getByText("mid gloss")).toBeInTheDocument();
 
-        fireEvent.click(token);
+        fireEvent.click(screen.getByRole("button", { name: "百代" }));
         expect(screen.queryByLabelText("Study")).not.toBeInTheDocument();
         expect(screen.queryByText("full-line gloss")).not.toBeInTheDocument();
         expect(screen.queryByText("mid gloss")).not.toBeInTheDocument();
@@ -237,14 +253,16 @@ describe("App component", () => {
         read.mockResolvedValue(okuPassage);
         render(<App />);
 
-        const first = await screen.findByRole("button", { name: "月日" });
-        const last = screen.getByRole("button", { name: "百代" });
-        fireEvent.click(first);
-        fireEvent.click(last, { shiftKey: true });
+        fireEvent.click(await screen.findByRole("button", { name: "月日" }));
+        // Expand remounts tokens after the split; re-query before shift-click.
+        fireEvent.click(screen.getByRole("button", { name: "百代" }), {
+            shiftKey: true,
+        });
 
-        const readingBtns = first
-            .closest(".reading-orig")
-            ?.querySelectorAll("button.tok");
+        const readingBtns = screen
+            .getByLabelText("Study")
+            .closest(".reading-para")
+            ?.querySelectorAll(".reading-orig button.tok");
         expect(readingBtns).toHaveLength(3);
         readingBtns?.forEach((btn) => expect(btn).toHaveClass("tok-in-span"));
         expect(screen.getByText("Selected span")).toBeInTheDocument();
@@ -261,10 +279,10 @@ describe("App component", () => {
             target: { value: "jing-ye-si" },
         });
 
-        const first = await screen.findByText("床前");
-        const last = screen.getByText("光");
-        fireEvent.click(first);
-        fireEvent.click(last, { shiftKey: true });
+        fireEvent.click(await screen.findByRole("button", { name: "床前" }));
+        fireEvent.click(screen.getByRole("button", { name: "光" }), {
+            shiftKey: true,
+        });
         fireEvent.click(screen.getByRole("tab", { name: "Commentary" }));
 
         fireEvent.change(screen.getByLabelText("New gloss commentary"), {
@@ -278,8 +296,12 @@ describe("App component", () => {
             focused!.querySelector("button.field-edit-btn")
         ).toBeInTheDocument();
         expect(screen.getByText("Gloss span (aligned study)")).toBeInTheDocument();
-        expect(first).toHaveClass("tok-in-span");
-        expect(last).toHaveClass("tok-in-span");
+        expect(screen.getByRole("button", { name: "床前" })).toHaveClass(
+            "tok-in-span"
+        );
+        expect(screen.getByRole("button", { name: "光" })).toHaveClass(
+            "tok-in-span"
+        );
     });
 
     it("edits an existing gloss in memory", async () => {

@@ -69,44 +69,10 @@ describe("GlossPanel", () => {
         expect(onSelectGloss).toHaveBeenCalledWith(glosses[1]);
     });
 
-    function mockPanelAndCardRects(
-        panelTop: number,
-        panelBottom: number,
-        cardTop: number,
-        cardBottom: number
-    ) {
-        const rect = (top: number, bottom: number) =>
-            ({
-                top,
-                bottom,
-                left: 0,
-                right: 0,
-                width: 0,
-                height: bottom - top,
-                x: 0,
-                y: top,
-                toJSON() {
-                    return {};
-                },
-            }) as DOMRect;
-
-        return jest
-            .spyOn(HTMLElement.prototype, "getBoundingClientRect")
-            .mockImplementation(function (this: HTMLElement) {
-                if (this.classList.contains("panel-body")) {
-                    return rect(panelTop, panelBottom);
-                }
-                if (this.classList.contains("gloss-card")) {
-                    return rect(cardTop, cardBottom);
-                }
-                return rect(0, 0);
-            });
-    }
-
     it("marks the focused gloss card as read view with Edit, and scrolls into view", () => {
-        const rectSpy = mockPanelAndCardRects(0, 100, 200, 260);
+        const scrollSpy = jest.spyOn(Element.prototype, "scrollIntoView");
 
-        const { rerender, container } = render(
+        const { rerender } = render(
             <GlossPanel
                 index={indexPassage(passage)}
                 glosses={glosses}
@@ -119,9 +85,7 @@ describe("GlossPanel", () => {
             />
         );
 
-        const panel = container.querySelector(".panel-body") as HTMLElement;
-        panel.scrollTop = 0;
-
+        scrollSpy.mockClear();
         rerender(
             <GlossPanel
                 index={indexPassage(passage)}
@@ -140,28 +104,15 @@ describe("GlossPanel", () => {
         expect(
             screen.queryByLabelText("Edit gloss commentary")
         ).not.toBeInTheDocument();
-        expect(panel.scrollTop).toBe(192);
-        rectSpy.mockRestore();
+        expect(scrollSpy).toHaveBeenCalledWith({
+            block: "nearest",
+            inline: "nearest",
+        });
+        scrollSpy.mockRestore();
     });
 
-    it("pins the panel to the top (tightest gloss) when a covered token is selected", () => {
-        const { rerender, container } = render(
-            <GlossPanel
-                index={indexPassage(passage)}
-                glosses={[]}
-                selectedToken={-1}
-                selectionRange={null}
-                focusedGloss={null}
-                onSelectGloss={() => {}}
-                onAddGloss={() => {}}
-                onUpdateGloss={() => {}}
-            />
-        );
-
-        const panel = container.querySelector(".panel-body") as HTMLElement;
-        panel.scrollTop = 240;
-
-        rerender(
+    it("lists tightest gloss first when a covered token is selected", () => {
+        render(
             <GlossPanel
                 index={indexPassage(passage)}
                 glosses={glosses}
@@ -174,20 +125,23 @@ describe("GlossPanel", () => {
             />
         );
 
-        expect(panel.scrollTop).toBe(0);
-        expect(screen.getAllByRole("button").find((b) =>
-            b.classList.contains("gloss-card")
-        )).toHaveTextContent("mid gloss");
+        expect(
+            screen.getAllByRole("button").find((b) =>
+                b.classList.contains("gloss-card")
+            )
+        ).toHaveTextContent("mid gloss");
     });
 
-    it("re-pins to the top when the commentary pane is revealed", () => {
-        const { rerender, container } = render(
+    it("scrolls the focused card into view when the commentary pane is revealed", () => {
+        const scrollSpy = jest.spyOn(Element.prototype, "scrollIntoView");
+
+        const { rerender } = render(
             <GlossPanel
                 index={indexPassage(passage)}
                 glosses={glosses}
                 selectedToken={2}
                 selectionRange={{ start: 2, end: 2 }}
-                focusedGloss={null}
+                focusedGloss={glosses[1]}
                 revealKey="interlinear"
                 onSelectGloss={() => {}}
                 onAddGloss={() => {}}
@@ -195,16 +149,14 @@ describe("GlossPanel", () => {
             />
         );
 
-        const panel = container.querySelector(".panel-body") as HTMLElement;
-        panel.scrollTop = 180;
-
+        scrollSpy.mockClear();
         rerender(
             <GlossPanel
                 index={indexPassage(passage)}
                 glosses={glosses}
                 selectedToken={2}
                 selectionRange={{ start: 2, end: 2 }}
-                focusedGloss={null}
+                focusedGloss={glosses[1]}
                 revealKey="commentary"
                 onSelectGloss={() => {}}
                 onAddGloss={() => {}}
@@ -212,7 +164,11 @@ describe("GlossPanel", () => {
             />
         );
 
-        expect(panel.scrollTop).toBe(0);
+        expect(scrollSpy).toHaveBeenCalledWith({
+            block: "nearest",
+            inline: "nearest",
+        });
+        scrollSpy.mockRestore();
     });
 
     it("shows compose form for a selection range and submits gloss text", () => {
