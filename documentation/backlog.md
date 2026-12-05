@@ -34,15 +34,11 @@ Still open for end users / productization:
 
 **Open questions:** scope of assistance (full passage bootstrap vs. gloss suggestions only); whether agent features stay maintainer/dev-only or ship via BYOK.
 
-**Validation:** AI create assembles from annotation, then schema → write-time invariants (`checkPassageInvariants.js`) → source-fidelity, with one repair roundtrip. Client read/seed stays schema-only via `assertPassage`.
+**Validation:** AI create runs `writeGate.acceptAnnotation` (assemble → shared Ajv schema → invariants → source fidelity), with one repair roundtrip. Client read/seed stays schema-only via `assertPassage` (thin wrapper over the same Ajv compile).
 
-**Open — Structure the AI server + shared validation (POC cleanup):** The local create path works, but the seams are getting messy:
+**Shipped — Structure the AI server + shared validation (POC cleanup):** Write-gate and one Ajv compile live under `src/passage/` (`writeGate.js`, `validatePassageSchema.js`, `checkSourceFidelity.js`, …); `dev/aiPassageMiddleware.js` is the thin Gemini adapter (HTTP, model failover, parse/normalize, attempt/repair). Shared helpers remain CommonJS `.js` so webpack-dev-server can `require` them (ESLint Node-globals carve-out still applies).
 
-- Shared helpers live as CommonJS `.js` under `src/passage/` (`assemblePassageFromAnnotation.js`, `checkPassageInvariants.js`) so webpack-dev-server middleware can `require` them; ESLint needs a Node-globals carve-out; the middleware re-exports those helpers for tests.
-- Schema validation is duplicated: client `assertPassage` (TS + Ajv) and middleware `validatePassageJson` (separate Ajv compile of the same JSON Schema).
-- `dev/aiPassageMiddleware.js` owns HTTP, Gemini calls/retries, prompt/repair, assembly, and the full write-gate pipeline in one file.
-
-Prefer a clearer split later: one shared write-gate module (assemble → schema → invariants → source fidelity) usable from Node without dual Ajv / CJS-in-`src` hacks; keep Gemini + repair orchestration in a thin `dev/` (or future serverless) adapter. Coordinate with the Zod / read-vs-write notes below rather than inventing a third validation stack.
+**Still open:** Zod/Valibot migration (below); optionally call the write-gate from store `write` so manual/API writes share the same path; BYOK / production AI proxy.
 
 ## Runtime validation (Zod / similar)
 

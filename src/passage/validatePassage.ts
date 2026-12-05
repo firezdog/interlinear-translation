@@ -1,15 +1,12 @@
-import Ajv2020 from "ajv/dist/2020";
 import { Passage } from "@/passage/types";
-import passageSchema from "@/passage/interlinear.schema.json";
-
-const ajv = new Ajv2020({ allErrors: true });
-const validate = ajv.compile<Passage>(passageSchema);
+import { validatePassageJson } from "@/passage/validatePassageSchema";
 
 function assertPassage(data: unknown): Passage {
-    if (!validate(data)) {
-        throw new Error(ajv.errorsText(validate.errors, { separator: "; " }));
+    const result = validatePassageJson(data);
+    if (!result.ok) {
+        throw new Error(result.errors);
     }
-    return data;
+    return data as Passage;
 }
 
 export { assertPassage };

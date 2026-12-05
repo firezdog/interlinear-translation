@@ -4,13 +4,9 @@
  * Gemini only returns token forms + translit/translation + glosses.
  */
 
-const { Ajv2020 } = require("ajv/dist/2020")
-
-const passageSchema = require("../src/passage/interlinear.schema.json")
-const { checkPassageInvariants } = require("../src/passage/checkPassageInvariants")
+const { acceptAnnotation } = require("../src/passage/writeGate")
 const {
     splitSourceLines,
-    assemblePassageFromAnnotation,
     annotationFromPassage,
 } = require("../src/passage/assemblePassageFromAnnotation")
 const fewShotExample = require("../public/passages/jing-ye-si/1.json")
@@ -22,9 +18,6 @@ const DEFAULT_GEMINI_MODELS = [
     "gemini-2.5-flash",
     "gemini-flash-latest",
 ]
-
-const ajv = new Ajv2020({ allErrors: true })
-const validateSchema = ajv.compile(passageSchema)
 
 const fewShotAnnotation = annotationFromPassage(fewShotExample)
 
@@ -52,75 +45,6 @@ function isRetryableModelError(message, status) {
         m.includes("resource_exhausted") ||
         m.includes("overloaded")
     )
-}
-
-/** Structural schema check only (Ajv); matches client assertPassage. */
-function validatePassageJson(data) {
-    if (validateSchema(data)) return { ok: true, errors: null }
-    return {
-        ok: false,
-        errors: ajv.errorsText(validateSchema.errors, { separator: "; " }),
-    }
-}
-
-function stripWs(s) {
-    return String(s).replace(/\s+/g, "")
-}
-
-/**
- * Reject hallucinated / reordered tokenizations against the owned source.
- */
-function checkSourceFidelity(passage, sourceText) {
-    const src = stripWs(sourceText)
-    if (!src) {
-        return {
-            ok: false,
-            errors: "source text empty after normalizing whitespace",
-        }
-    }
-
-    const segments = passage?.segments
-    if (Array.isArray(segments)) {
-        for (let i = 1; i < segments.length; i++) {
-            if (segments[i].start < segments[i - 1].start) {
-                return {
-                    ok: false,
-                    errors: `segments out of reading order at index ${i}`,
-                }
-            }
-        }
-    }
-
-    const tokens = Array.isArray(passage?.tokens)
-        ? [...passage.tokens].sort((a, b) => a.offset - b.offset)
-        : []
-    let cursor = 0
-    for (const tok of tokens) {
-        const content = stripWs(tok?.content ?? "")
-        if (!content) {
-            return {
-                ok: false,
-                errors: `token ${tok?.offset} has empty content`,
-            }
-        }
-        const idx = src.indexOf(content, cursor)
-        if (idx === -1) {
-            return {
-                ok: false,
-                errors: `token ${tok.offset} ${JSON.stringify(tok.content)} not found in source in order (after index ${cursor})`,
-            }
-        }
-        cursor = idx + content.length
-    }
-
-    if (tokens.length > 0 && cursor / src.length < 0.5) {
-        return {
-            ok: false,
-            errors: `token coverage only ${Math.round((cursor / src.length) * 100)}% of source; likely missing or reordered text`,
-        }
-    }
-
-    return { ok: true, errors: null }
 }
 
 function parseJsonObject(raw) {
@@ -174,7 +98,32 @@ function normalizeAnnotation(parsed) {
 }
 
 /**
+ * User turn asking the model to fix a write-gate failure.
+ * @param {"assemble"|"schema"|"invariants"|"fidelity"} kind
+ * @param {string} errors
+ * @param {string} numberedLines
+ */
+function repairPromptFor(kind, errors, numberedLines) {
+    if (kind === "assemble") {
+        return [
+            "That annotation could not be assembled onto the source lines.",
+            `Error: ${errors}`,
+            "Return a corrected annotation JSON only (same shape).",
+            `Source lines again:\n${numberedLines}`,
+        ].join("\n")
+    }
+    const label = kind === "fidelity" ? "source fidelity" : kind
+    return [
+        `That annotation failed ${label} checks after assembly.`,
+        `Validation errors: ${errors}`,
+        "Return a corrected annotation JSON only (same shape).",
+        `Source lines again:\n${numberedLines}`,
+    ].join("\n")
+}
+
+/**
  * Generate a Passage: model annotates; we assemble from source lines.
+ * Loop: call (+ capacity failover) → parse → writeGate → accept | one repair | give up.
  * @returns {Promise<{ passage: object } | { error: string, status: number }>}
  */
 async function generatePassage({
@@ -302,32 +251,36 @@ async function generatePassage({
         return raw
     }
 
+    /** Capacity failover across the model list; used on the initial call only. */
+    async function callWithModelFailover() {
+        let lastErr = null
+        for (let i = 0; i < models.length; i++) {
+            model = models[i]
+            try {
+                if (i === 0) log(`calling Gemini (${model})…`)
+                else log(`retrying with ${model}…`)
+                return await callGemini(model)
+            } catch (err) {
+                lastErr = err
+                const message = err instanceof Error ? err.message : String(err)
+                const retryable =
+                    err && typeof err === "object" && err.retryable
+                log(`Gemini error (${model}): ${message}`)
+                if (!retryable || i === models.length - 1) throw err
+            }
+        }
+        throw lastErr
+    }
+
+    // attempt 0 = first call (+ failover); attempt 1 = one semantic repair
     for (let attempt = 0; attempt < 2; attempt++) {
         let annotation
-        let raw
         try {
-            log(
-                attempt === 0
-                    ? `calling Gemini (${model})…`
-                    : `calling Gemini repair (${model})…`
-            )
+            let raw
             if (attempt === 0) {
-                for (let i = 0; i < models.length; i++) {
-                    model = models[i]
-                    try {
-                        if (i > 0) log(`retrying with ${model}…`)
-                        raw = await callGemini(model)
-                        break
-                    } catch (err) {
-                        const message =
-                            err instanceof Error ? err.message : String(err)
-                        const retryable =
-                            err && typeof err === "object" && err.retryable
-                        log(`Gemini error (${model}): ${message}`)
-                        if (!retryable || i === models.length - 1) throw err
-                    }
-                }
+                raw = await callWithModelFailover()
             } else {
+                log(`calling Gemini repair (${model})…`)
                 raw = await callGemini(model)
             }
             log(`Gemini responded (${raw.length} chars, model=${model})`)
@@ -351,74 +304,42 @@ async function generatePassage({
             }
         }
 
-        const assembled = assemblePassageFromAnnotation(lines, annotation)
-        if (assembled.error) {
-            log(`assemble failed: ${assembled.error}`)
-            lastErrors = assembled.error
-            contents.push(
-                { role: "model", parts: [{ text: JSON.stringify(annotation) }] },
-                {
-                    role: "user",
-                    parts: [
-                        {
-                            text: [
-                                "That annotation could not be assembled onto the source lines.",
-                                `Error: ${assembled.error}`,
-                                "Return a corrected annotation JSON only (same shape).",
-                                `Source lines again:\n${numberedLines}`,
-                            ].join("\n"),
-                        },
-                    ],
-                }
-            )
-            continue
-        }
-
-        const passage = assembled.passage
-        const schema = validatePassageJson(passage)
-        const invariants = schema.ok
-            ? checkPassageInvariants(passage)
-            : { ok: true, errors: null }
-        const fidelity =
-            schema.ok && invariants.ok
-                ? checkSourceFidelity(passage, text)
-                : { ok: true, errors: null }
-
-        if (schema.ok && invariants.ok && fidelity.ok) {
+        const gate = acceptAnnotation(lines, annotation, text)
+        if (gate.ok) {
+            const { passage } = gate
             log(
                 `ok (tokens=${passage.tokens.length}, glosses=${passage.glosses.length}, model=${model})`
             )
             return { passage }
         }
 
-        const kind = !schema.ok
-            ? "schema"
-            : !invariants.ok
-              ? "invariants"
-              : "source fidelity"
-        const errors = !schema.ok
-            ? schema.errors
-            : !invariants.ok
-              ? invariants.errors
-              : fidelity.errors
-        log(`${kind} failed: ${errors}`)
-        lastErrors = errors
-        contents.push(
-            { role: "model", parts: [{ text: JSON.stringify(annotation) }] },
-            {
-                role: "user",
-                parts: [
-                    {
-                        text: [
-                            `That annotation failed ${kind} checks after assembly.`,
-                            `Validation errors: ${errors}`,
-                            "Return a corrected annotation JSON only (same shape).",
-                            `Source lines again:\n${numberedLines}`,
-                        ].join("\n"),
-                    },
-                ],
-            }
+        lastErrors = gate.errors
+        log(
+            gate.kind === "assemble"
+                ? `assemble failed: ${gate.errors}`
+                : `${gate.kind === "fidelity" ? "source fidelity" : gate.kind} failed: ${gate.errors}`
         )
+
+        if (attempt === 0) {
+            contents.push(
+                {
+                    role: "model",
+                    parts: [{ text: JSON.stringify(annotation) }],
+                },
+                {
+                    role: "user",
+                    parts: [
+                        {
+                            text: repairPromptFor(
+                                gate.kind,
+                                gate.errors,
+                                numberedLines
+                            ),
+                        },
+                    ],
+                }
+            )
+        }
     }
 
     log("giving up after repair")
@@ -479,12 +400,6 @@ function aiPassageMiddleware(req, res, next) {
 module.exports = {
     aiPassageMiddleware,
     generatePassage,
-    validatePassageJson,
-    checkSourceFidelity,
-    checkPassageInvariants,
-    splitSourceLines,
-    assemblePassageFromAnnotation,
-    annotationFromPassage,
     normalizeAnnotation,
     parseJsonObject,
 }
