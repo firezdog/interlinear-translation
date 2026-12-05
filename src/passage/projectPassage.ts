@@ -52,59 +52,12 @@ function projectPassage(index: PassageIndex): ProjectedPassage {
     return { paragraphs };
 }
 
-/**
- * Max original-script characters for the default line-study window.
- * Roughly a short sentence; keeps the expand lean on long prose segments.
- */
-const STUDY_WINDOW_MAX_CHARS = 40;
+/** Tokens before/after the selection included in Line study context. */
+const STUDY_CONTEXT_RADIUS = 5;
 
 /**
- * Grow a token window around `centerIdx` within `tokens` (segment order)
- * until adding another neighbor would exceed STUDY_WINDOW_MAX_CHARS.
- */
-function growStudyWindow(tokens: Token[], centerIdx: number): Token[] {
-    if (tokens.length === 0) return [];
-    let lo = centerIdx;
-    let hi = centerIdx;
-    const span = (left: number, right: number) =>
-        tokens[right].charEnd - tokens[left].charStart;
-
-    while (true) {
-        const canLeft = lo > 0;
-        const canRight = hi < tokens.length - 1;
-        if (!canLeft && !canRight) break;
-
-        if (canLeft && canRight) {
-            const leftSpan = span(lo - 1, hi);
-            const rightSpan = span(lo, hi + 1);
-            const leftFits = leftSpan <= STUDY_WINDOW_MAX_CHARS;
-            const rightFits = rightSpan <= STUDY_WINDOW_MAX_CHARS;
-            if (!leftFits && !rightFits) break;
-            if (leftFits && rightFits) {
-                const center = tokens[centerIdx];
-                const leftRoom = center.charStart - tokens[lo].charStart;
-                const rightRoom = tokens[hi].charEnd - center.charEnd;
-                if (leftRoom <= rightRoom) lo -= 1;
-                else hi += 1;
-            } else if (leftFits) {
-                lo -= 1;
-            } else {
-                hi += 1;
-            }
-        } else if (canLeft) {
-            if (span(lo - 1, hi) > STUDY_WINDOW_MAX_CHARS) break;
-            lo -= 1;
-        } else {
-            if (span(lo, hi + 1) > STUDY_WINDOW_MAX_CHARS) break;
-            hi += 1;
-        }
-    }
-    return tokens.slice(lo, hi + 1);
-}
-
-/**
- * Tokens for Line study: focused gloss/selection span, else a sentence-sized
- * character window around the selected token within its segment.
+ * Tokens for Line study: focused gloss/selection span, else ±STUDY_CONTEXT_RADIUS
+ * around the selected token within its segment (clamped to segment edges).
  */
 function studyTokensFor(
     index: PassageIndex,
@@ -122,11 +75,14 @@ function studyTokensFor(
         .sort((a, b) => a.charStart - b.charStart);
     const centerIdx = tokens.findIndex((t) => t.offset === selectedToken);
     if (centerIdx < 0) return [];
-    return growStudyWindow(tokens, centerIdx);
+    return tokens.slice(
+        Math.max(0, centerIdx - STUDY_CONTEXT_RADIUS),
+        centerIdx + STUDY_CONTEXT_RADIUS + 1
+    );
 }
 
 export {
     projectPassage,
     studyTokensFor,
-    STUDY_WINDOW_MAX_CHARS,
+    STUDY_CONTEXT_RADIUS,
 };

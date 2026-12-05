@@ -99,6 +99,51 @@ const ovidPassage: Passage = {
     glosses: [{ id: "ovid-open", start: 0, end: 1, content: "ovid opening" }],
 };
 
+/** 12 tokens in one segment → two study hooks (0 after token 9, 1 at end). */
+const longProsePassage: Passage = (() => {
+    const words = [
+        "alpha",
+        "bravo",
+        "charlie",
+        "delta",
+        "echo",
+        "foxtrot",
+        "golf",
+        "hotel",
+        "india",
+        "juliet",
+        "kilo",
+        "lima",
+    ];
+    let cursor = 0;
+    const tokens = words.map((content, offset) => {
+        const charStart = cursor;
+        const charEnd = charStart + content.length;
+        cursor = charEnd + 1;
+        return {
+            offset,
+            content,
+            charStart,
+            charEnd,
+            transliteration: content,
+            translation: content,
+        };
+    });
+    return {
+        offset: 0,
+        length: words.length,
+        segments: [
+            {
+                text: words.join(" "),
+                start: 0,
+                end: words.length - 1,
+            },
+        ],
+        tokens,
+        glosses: [],
+    } satisfies Passage;
+})();
+
 const catalogOptions = [
     { key: "oku-no-hosomichi", name: "Oku No Hosomichi" },
     { key: "ovid", name: "Ovid's Metamorphoses" },
@@ -150,24 +195,21 @@ describe("App component", () => {
         expect(screen.getByText("光")).toBeInTheDocument();
     });
 
-    it("opens study expand under the tapped word and clears on second click", async () => {
+    it("opens study expand in the tapped token's hook and clears on second click", async () => {
         read.mockResolvedValue(okuPassage);
         render(<App />);
 
         const mid = await screen.findByRole("button", { name: "は" });
+        expect(mid).toHaveAttribute("data-study-hook", "0");
         fireEvent.click(mid);
 
         const expand = screen.getByLabelText("Study");
         const later = screen.getByRole("button", { name: "百代" });
         expect(expand).toBeInTheDocument();
         expect(mid.closest(".reading-para")).toContainElement(expand);
-        // Expand sits after the focused token and before the rest of the line.
+        // Short segment (<10 tokens): expand mounts at the end hook after all tokens.
         expect(
-            mid.compareDocumentPosition(expand) &
-                Node.DOCUMENT_POSITION_FOLLOWING
-        ).toBeTruthy();
-        expect(
-            expand.compareDocumentPosition(later) &
+            later.compareDocumentPosition(expand) &
                 Node.DOCUMENT_POSITION_FOLLOWING
         ).toBeTruthy();
         fireEvent.click(screen.getByRole("tab", { name: "Word" }));
@@ -188,6 +230,42 @@ describe("App component", () => {
         expect(screen.queryByText("full-line gloss")).not.toBeInTheDocument();
         expect(screen.queryByText("mid gloss")).not.toBeInTheDocument();
         expect(screen.queryByLabelText("Word")).not.toBeInTheDocument();
+    });
+
+    it("mounts study expand in the designated chunk hook for long segments", async () => {
+        read.mockResolvedValue(longProsePassage);
+        render(<App />);
+
+        const early = await screen.findByRole("button", { name: "echo" });
+        const boundary = screen.getByRole("button", { name: "juliet" });
+        const late = screen.getByRole("button", { name: "lima" });
+        expect(early).toHaveAttribute("data-study-hook", "0");
+        expect(boundary).toHaveAttribute("data-study-hook", "0");
+        expect(late).toHaveAttribute("data-study-hook", "1");
+
+        fireEvent.click(early);
+        const expandEarly = screen.getByLabelText("Study");
+        expect(early.closest(".reading-para")).toContainElement(expandEarly);
+        // Hook 0 sits after token 9 (juliet), before later tokens (kilo/lima).
+        expect(
+            boundary.compareDocumentPosition(expandEarly) &
+                Node.DOCUMENT_POSITION_FOLLOWING
+        ).toBeTruthy();
+        expect(
+            expandEarly.compareDocumentPosition(late) &
+                Node.DOCUMENT_POSITION_FOLLOWING
+        ).toBeTruthy();
+
+        fireEvent.click(late);
+        const expandLate = screen.getByLabelText("Study");
+        expect(
+            late.compareDocumentPosition(expandLate) &
+                Node.DOCUMENT_POSITION_FOLLOWING
+        ).toBeTruthy();
+        expect(
+            expandLate.compareDocumentPosition(boundary) &
+                Node.DOCUMENT_POSITION_FOLLOWING
+        ).toBeFalsy();
     });
 
     it("highlights a gloss span when a gloss card is clicked", async () => {

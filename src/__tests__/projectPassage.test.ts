@@ -2,7 +2,7 @@ import { indexPassage } from "@/passage/indexPassage";
 import {
     projectPassage,
     studyTokensFor,
-    STUDY_WINDOW_MAX_CHARS,
+    STUDY_CONTEXT_RADIUS,
 } from "@/passage/projectPassage";
 import { Passage } from "@/passage/types";
 
@@ -97,8 +97,7 @@ describe("studyTokensFor", () => {
         expect(studyTokensFor(index, -1, null)).toEqual([]);
     });
 
-    it("windows long prose to about a sentence around the selection", () => {
-        // Well over the max window so sentence-sized clipping is observable.
+    it("windows long prose to ±radius around the selection", () => {
         const text =
             "春眠不觉晓处处闻啼鸟夜来风雨声花落知多少" +
             "床前明月光疑是地上霜举头望明月低头思故乡" +
@@ -111,7 +110,7 @@ describe("studyTokensFor", () => {
             transliteration: "",
             translation: "",
         }));
-        expect(text.length).toBeGreaterThan(STUDY_WINDOW_MAX_CHARS);
+        expect(tokens.length).toBeGreaterThan(STUDY_CONTEXT_RADIUS * 2 + 1);
         const prose: Passage = {
             offset: 0,
             length: tokens.length,
@@ -123,11 +122,18 @@ describe("studyTokensFor", () => {
         // "风" in 夜来风雨声 — well inside the first half.
         const mid = text.indexOf("风");
         const windowed = studyTokensFor(proseIndex, mid, null);
-        const span =
-            windowed[windowed.length - 1].charEnd - windowed[0].charStart;
-        expect(span).toBeLessThanOrEqual(STUDY_WINDOW_MAX_CHARS);
+        expect(windowed.map((t) => t.offset)).toEqual(
+            tokens
+                .slice(mid - STUDY_CONTEXT_RADIUS, mid + STUDY_CONTEXT_RADIUS + 1)
+                .map((t) => t.offset)
+        );
+        expect(windowed).toHaveLength(STUDY_CONTEXT_RADIUS * 2 + 1);
         expect(windowed.some((t) => t.offset === mid)).toBe(true);
         expect(windowed.length).toBeLessThan(tokens.length);
-        expect(windowed.length).toBeGreaterThan(1);
+
+        const nearStart = studyTokensFor(proseIndex, 2, null);
+        expect(nearStart.map((t) => t.offset)).toEqual(
+            tokens.slice(0, 2 + STUDY_CONTEXT_RADIUS + 1).map((t) => t.offset)
+        );
     });
 });
