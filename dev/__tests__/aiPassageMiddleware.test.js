@@ -6,6 +6,9 @@ const {
     generatePassage,
     normalizeAnnotation,
     parseJsonObject,
+    createPassageStates,
+    aiPassageMiddleware,
+    State,
 } = require("../aiPassageMiddleware")
 const { validatePassageJson } = require("../../src/passage/validatePassageSchema")
 const { checkSourceFidelity } = require("../../src/passage/checkSourceFidelity")
@@ -15,7 +18,7 @@ const {
     assemblePassageFromAnnotation,
     annotationFromPassage,
 } = require("../../src/passage/assemblePassageFromAnnotation")
-const { acceptAnnotation } = require("../../src/passage/writeGate")
+const { Annotation } = require("../aiPassage/Annotation")
 const good = require("../../public/passages/jing-ye-si/1.json")
 
 /** Spaced lines matching jing-ye-si seed segment texts. */
@@ -136,10 +139,10 @@ describe("checkSourceFidelity", () => {
     })
 })
 
-describe("writeGate.acceptAnnotation", () => {
+describe("Annotation.accept", () => {
     it("accepts a good annotation", () => {
         const lines = splitSourceLines(JING_YE_SI_SOURCE)
-        const result = acceptAnnotation(lines, goodAnnotation, JING_YE_SI_SOURCE)
+        const result = Annotation.accept(lines, goodAnnotation, JING_YE_SI_SOURCE)
         expect(result).toEqual({ ok: true, passage: good })
     })
 
@@ -156,7 +159,7 @@ describe("writeGate.acceptAnnotation", () => {
             ],
             glosses: [],
         }
-        const result = acceptAnnotation(lines, bad, JING_YE_SI_SOURCE)
+        const result = Annotation.accept(lines, bad, JING_YE_SI_SOURCE)
         expect(result.ok).toBe(false)
         expect(result.kind).toBe("assemble")
         expect(result.errors).toMatch(/not found/i)
@@ -169,7 +172,7 @@ describe("generatePassage", () => {
             text: JING_YE_SI_SOURCE,
             apiKey: "",
         })
-        expect(result).toMatchObject({ status: 503 })
+        expect(result).toMatchObject({ failure: "not_configured" })
         expect(result.error).toMatch(/GEMINI_API_KEY/)
     })
 
@@ -178,7 +181,10 @@ describe("generatePassage", () => {
             text: "   ",
             apiKey: "fake",
         })
-        expect(result).toEqual({ status: 400, error: "text is required" })
+        expect(result).toEqual({
+            failure: "invalid_request",
+            error: "text is required",
+        })
     })
 
     it("assembles a validated passage from annotation JSON", async () => {
@@ -261,7 +267,7 @@ describe("generatePassage", () => {
             fetchImpl,
         })
 
-        expect(result.status).toBe(400)
+        expect(result.failure).toBe("invalid_output")
         expect(result.error).toMatch(/validation|not found|assemble/i)
         expect(fetchImpl).toHaveBeenCalledTimes(2)
     })
@@ -333,5 +339,113 @@ describe("generatePassage", () => {
         expect(fetchImpl).toHaveBeenCalledTimes(3)
         expect(fetchImpl.mock.calls[1][0]).toContain("gemini-flash-lite-latest")
         expect(fetchImpl.mock.calls[2][0]).toContain("gemini-3.1-flash-lite")
+    })
+
+    it("feeds feedback from a grade state into the next annotate", async () => {
+        const fetchImpl = jest.fn(async () => geminiOk(goodAnnotation))
+        let gradeCalls = 0
+
+        class GradeState extends State {
+            async run(context) {
+                gradeCalls += 1
+                if (gradeCalls > 1) return "passed"
+                context.recordFeedback("Add clearer student-facing glosses.")
+                return "retry"
+            }
+        }
+
+        const states = createPassageStates()
+        const grade = new GradeState("grade", {
+            passed: states.done,
+            retry: states.annotate,
+            failed: states.failed,
+        })
+        states.validate.transitions.passed = grade
+
+        const result = await generatePassage({
+            text: JING_YE_SI_SOURCE,
+            apiKey: "fake",
+            fetchImpl,
+            states,
+        })
+
+        expect(result.passage).toEqual(good)
+        expect(fetchImpl).toHaveBeenCalledTimes(2)
+        const secondBody = JSON.parse(fetchImpl.mock.calls[1][1].body)
+        expect(secondBody.contents[2].parts[0].text).toBe(
+            "Add clearer student-facing glosses."
+        )
+    })
+})
+
+describe("aiPassageMiddleware HTTP mapping", () => {
+    const savedKey = process.env.GEMINI_API_KEY
+
+    afterEach(() => {
+        if (savedKey === undefined) delete process.env.GEMINI_API_KEY
+        else process.env.GEMINI_API_KEY = savedKey
+    })
+
+    function fakeRequest(body) {
+        const handlers = {}
+        const req = {
+            method: "POST",
+            url: "/api/ai/passage",
+            on(event, cb) {
+                handlers[event] = cb
+                return req
+            },
+        }
+        setImmediate(() => {
+            if (body !== undefined) handlers.data?.(Buffer.from(body))
+            handlers.end?.()
+        })
+        return req
+    }
+
+    function fakeResponse() {
+        const res = { statusCode: null, body: null }
+        res.done = new Promise((resolve) => {
+            res.writeHead = (code) => {
+                res.statusCode = code
+            }
+            res.end = (chunk) => {
+                res.body = chunk
+                resolve(res)
+            }
+        })
+        return res
+    }
+
+    it("returns 503 when GEMINI_API_KEY is unset", async () => {
+        delete process.env.GEMINI_API_KEY
+        const res = fakeResponse()
+        aiPassageMiddleware(fakeRequest(JSON.stringify({ text: "x" })), res, jest.fn())
+        await res.done
+        expect(res.statusCode).toBe(503)
+    })
+
+    it("returns 400 for a blank text body", async () => {
+        process.env.GEMINI_API_KEY = "fake"
+        const res = fakeResponse()
+        aiPassageMiddleware(fakeRequest(JSON.stringify({ text: "   " })), res, jest.fn())
+        await res.done
+        expect(res.statusCode).toBe(400)
+        expect(res.body).toBe("text is required")
+    })
+
+    it("returns 400 for invalid JSON", async () => {
+        const res = fakeResponse()
+        aiPassageMiddleware(fakeRequest("{not json"), res, jest.fn())
+        await res.done
+        expect(res.statusCode).toBe(400)
+        expect(res.body).toBe("invalid JSON")
+    })
+
+    it("passes non-matching requests to next()", () => {
+        const next = jest.fn()
+        const req = { method: "GET", url: "/other", on: jest.fn() }
+        aiPassageMiddleware(req, fakeResponse(), next)
+        expect(next).toHaveBeenCalledTimes(1)
     })
 })
