@@ -19,6 +19,14 @@ const DEFAULT_GEMINI_MODELS = [
     "gemini-flash-latest",
 ]
 
+const STATUS = {
+    OK: 200,
+    BAD_REQUEST: 400,
+    SERVER_ERROR: 500,
+    BAD_GATEWAY: 502,
+    UNAVAILABLE: 503,
+}
+
 const fewShotAnnotation = annotationFromPassage(fewShotExample)
 
 function geminiModels() {
@@ -32,6 +40,10 @@ function geminiModels() {
 
 function geminiGenerateUrl(model) {
     return `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`
+}
+
+function errorMessage(err) {
+    return err instanceof Error ? err.message : String(err)
 }
 
 /** Capacity / transient failures worth trying another model for. */
@@ -121,38 +133,8 @@ function repairPromptFor(kind, errors, numberedLines) {
     ].join("\n")
 }
 
-/**
- * Generate a Passage: model annotates; we assemble from source lines.
- * Loop: call (+ capacity failover) → parse → writeGate → accept | one repair | give up.
- * @returns {Promise<{ passage: object } | { error: string, status: number }>}
- */
-async function generatePassage({
-    text,
-    title,
-    apiKey,
-    fetchImpl = fetch,
-}) {
-    if (!apiKey) {
-        return {
-            status: 503,
-            error:
-                "GEMINI_API_KEY is not set. Add it to the environment (or .env) to use AI passage create.",
-        }
-    }
-    if (typeof text !== "string" || !text.trim()) {
-        return { status: 400, error: "text is required" }
-    }
-
-    const lines = splitSourceLines(text)
-    if (lines.length === 0) {
-        return { status: 400, error: "text is required" }
-    }
-
-    const numberedLines = lines
-        .map((line, i) => `[${i}] ${line}`)
-        .join("\n")
-
-    const systemInstruction = [
+function buildSystemInstruction(lineCount, fewShotAnnotation) {
+    return [
         "You annotate source lines for an interlinear language-study Passage.",
         "Respond with one JSON object only (no markdown fences).",
         "Do NOT return segment.text, token.content, offsets, or charStart/charEnd — the server owns those.",
@@ -172,7 +154,7 @@ async function generatePassage({
         "}",
         "",
         "Rules:",
-        `- segments MUST have exactly ${lines.length} entries, one per numbered source line, in the same order.`,
+        `- segments MUST have exactly ${lineCount} entries, one per numbered source line, in the same order.`,
         "- Each tokens array tokenizes that line into meaningful words/compounds (not one char unless appropriate).",
         "- form must be an exact contiguous substring of that line (JS string). Leave spaces/punctuation BETWEEN forms; do not invent characters.",
         "- Walking forms left-to-right must cover the lexical content of the line in order (punctuation/spaces may remain between them).",
@@ -186,166 +168,304 @@ async function generatePassage({
         "Example annotation JSON (shape only — do not copy its wording onto other texts):",
         JSON.stringify(fewShotAnnotation),
     ].join("\n")
+}
 
+function buildUserText(lineCount, title, numberedLines) {
     let userText = [
         "Annotate these source lines. Use each line verbatim; do not substitute another version of the text.",
-        `There are exactly ${lines.length} lines; return exactly ${lines.length} segments.`,
+        `There are exactly ${lineCount} lines; return exactly ${lineCount} segments.`,
     ].join("\n")
     if (title && String(title).trim()) {
         userText += `\nTitle (gloss context only): ${String(title).trim()}`
     }
     userText += `\nSource lines:\n${numberedLines}`
+    return userText
+}
 
-    const contents = [{ role: "user", parts: [{ text: userText }] }]
-    let lastErrors = null
-    const models = geminiModels()
-    let model = models[0]
+async function callGemini({
+    apiKey,
+    model,
+    systemInstruction,
+    contents,
+    fetchImpl = fetch,
+}) {
+    const res = await fetchImpl(
+        `${geminiGenerateUrl(model)}?key=${encodeURIComponent(apiKey)}`,
+        {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                systemInstruction: {
+                    parts: [{ text: systemInstruction }],
+                },
+                contents,
+                generationConfig: {
+                    responseMimeType: "application/json",
+                    temperature: 0.2,
+                },
+            }),
+        }
+    )
+    const payload = await res.json().catch(() => ({}))
+    if (!res.ok) {
+        const message = payload?.error?.message || `Gemini HTTP ${res.status}`
+        const err = new Error(message)
+        err.status = res.status
+        err.retryable = isRetryableModelError(message, res.status)
+        throw err
+    }
+
+    const parts = payload?.candidates?.[0]?.content?.parts
+    if (!Array.isArray(parts) || parts.length === 0) {
+        const block = payload?.promptFeedback?.blockReason
+        throw new Error(
+            block
+                ? `Gemini blocked the request (${block})`
+                : "Gemini returned no content"
+        )
+    }
+    const raw = parts.map((p) => p.text ?? "").join("").trim()
+    if (!raw) throw new Error("Gemini returned empty text")
+    return raw
+}
+
+/**
+ * Gemini client with automatic capacity failover across `models`.
+ * Remembers the last working model so subsequent steps start there.
+ */
+function createGeminiClient({
+    apiKey,
+    models,
+    systemInstruction,
+    fetchImpl,
+    log,
+}) {
+    let modelIndex = 0
+
+    return {
+        get model() {
+            return models[modelIndex]
+        },
+        async call(contents, stepLabel) {
+            let lastErr = null
+            for (let i = modelIndex; i < models.length; i++) {
+                const candidate = models[i]
+                try {
+                    if (i === modelIndex) {
+                        log(
+                            `calling Gemini${stepLabel ? ` ${stepLabel}` : ""} (${candidate})…`
+                        )
+                    } else {
+                        log(`retrying with ${candidate}…`)
+                    }
+                    const raw = await callGemini({
+                        apiKey,
+                        model: candidate,
+                        systemInstruction,
+                        contents,
+                        fetchImpl,
+                    })
+                    modelIndex = i
+                    log(
+                        `Gemini responded (${raw.length} chars, model=${candidate})`
+                    )
+                    return raw
+                } catch (err) {
+                    lastErr = err
+                    log(`Gemini error (${candidate}): ${errorMessage(err)}`)
+                    const retryable = Boolean(
+                        err && typeof err === "object" && err.retryable
+                    )
+                    if (!retryable || i === models.length - 1) throw err
+                }
+            }
+            throw lastErr
+        },
+    }
+}
+
+async function requestAnnotation(gemini, contents, stepLabel, log) {
+    let raw
+    try {
+        raw = await gemini.call(contents, stepLabel)
+    } catch (err) {
+        return { ok: false, error: errorMessage(err) }
+    }
+    try {
+        return {
+            ok: true,
+            annotation: normalizeAnnotation(parseJsonObject(raw)),
+        }
+    } catch (err) {
+        const message = errorMessage(err)
+        log(`Gemini error: ${message}`)
+        return { ok: false, error: message }
+    }
+}
+
+function logAccepted(log, passage, model) {
+    log(
+        `ok (tokens=${passage.tokens.length}, glosses=${passage.glosses.length}, model=${model})`
+    )
+}
+
+function logGateFailure(log, gate) {
+    const label = gate.kind === "fidelity" ? "source fidelity" : gate.kind
+    log(`${label} failed: ${gate.errors}`)
+}
+
+/**
+ * Generate a Passage: model annotates; we assemble from source lines.
+ * Policy: initial annotation → writeGate → accept | one repair turn → writeGate → accept | give up.
+ * Capacity failover across models is handled automatically on every Gemini call.
+ * @returns {Promise<{ passage: object } | { error: string, status: number }>}
+ */
+async function generatePassage({
+    text,
+    title,
+    apiKey,
+    fetchImpl = fetch,
+}) {
+    if (!apiKey) {
+        return {
+            status: STATUS.UNAVAILABLE,
+            error:
+                "GEMINI_API_KEY is not set. Add it to the environment (or .env) to use AI passage create.",
+        }
+    }
+    if (typeof text !== "string" || !text.trim()) {
+        return { status: STATUS.BAD_REQUEST, error: "text is required" }
+    }
+
+    const lines = splitSourceLines(text)
+    if (lines.length === 0) {
+        return { status: STATUS.BAD_REQUEST, error: "text is required" }
+    }
+
     const started = Date.now()
     const log = (msg) => {
         console.log(`[ai-passage] ${msg} (+${Date.now() - started}ms)`)
     }
-
     log(
         `start title=${JSON.stringify(title ?? "")} lines=${lines.length} chars=${text.length}`
     )
 
-    async function callGemini(activeModel) {
-        const res = await fetchImpl(
-            `${geminiGenerateUrl(activeModel)}?key=${encodeURIComponent(apiKey)}`,
-            {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    systemInstruction: {
-                        parts: [{ text: systemInstruction }],
-                    },
-                    contents,
-                    generationConfig: {
-                        responseMimeType: "application/json",
-                        temperature: 0.2,
-                    },
-                }),
-            }
-        )
-        const payload = await res.json().catch(() => ({}))
-        if (!res.ok) {
-            const message =
-                payload?.error?.message || `Gemini HTTP ${res.status}`
-            const err = new Error(message)
-            err.status = res.status
-            err.retryable = isRetryableModelError(message, res.status)
-            throw err
-        }
+    const numberedLines = lines
+        .map((line, i) => `[${i}] ${line}`)
+        .join("\n")
+    const systemInstruction = buildSystemInstruction(
+        lines.length,
+        fewShotAnnotation
+    )
+    const contents = [
+        {
+            role: "user",
+            parts: [{ text: buildUserText(lines.length, title, numberedLines) }],
+        },
+    ]
 
-        const parts = payload?.candidates?.[0]?.content?.parts
-        if (!Array.isArray(parts) || parts.length === 0) {
-            const block = payload?.promptFeedback?.blockReason
-            throw new Error(
-                block
-                    ? `Gemini blocked the request (${block})`
-                    : "Gemini returned no content"
-            )
-        }
-        const raw = parts.map((p) => p.text ?? "").join("").trim()
-        if (!raw) throw new Error("Gemini returned empty text")
-        return raw
+    const gemini = createGeminiClient({
+        apiKey,
+        models: geminiModels(),
+        systemInstruction,
+        fetchImpl,
+        log,
+    })
+
+    // Step 1: initial annotation (upstream/parse failure → 502)
+    const initial = await requestAnnotation(gemini, contents, "", log)
+    if (!initial.ok) {
+        return { status: STATUS.BAD_GATEWAY, error: initial.error }
     }
 
-    /** Capacity failover across the model list; used on the initial call only. */
-    async function callWithModelFailover() {
-        let lastErr = null
-        for (let i = 0; i < models.length; i++) {
-            model = models[i]
-            try {
-                if (i === 0) log(`calling Gemini (${model})…`)
-                else log(`retrying with ${model}…`)
-                return await callGemini(model)
-            } catch (err) {
-                lastErr = err
-                const message = err instanceof Error ? err.message : String(err)
-                const retryable =
-                    err && typeof err === "object" && err.retryable
-                log(`Gemini error (${model}): ${message}`)
-                if (!retryable || i === models.length - 1) throw err
-            }
-        }
-        throw lastErr
+    const initialGate = acceptAnnotation(lines, initial.annotation, text)
+    if (initialGate.ok) {
+        logAccepted(log, initialGate.passage, gemini.model)
+        return { passage: initialGate.passage }
     }
+    logGateFailure(log, initialGate)
 
-    // attempt 0 = first call (+ failover); attempt 1 = one semantic repair
-    for (let attempt = 0; attempt < 2; attempt++) {
-        let annotation
-        try {
-            let raw
-            if (attempt === 0) {
-                raw = await callWithModelFailover()
-            } else {
-                log(`calling Gemini repair (${model})…`)
-                raw = await callGemini(model)
-            }
-            log(`Gemini responded (${raw.length} chars, model=${model})`)
-            annotation = normalizeAnnotation(parseJsonObject(raw))
-        } catch (err) {
-            const message = err instanceof Error ? err.message : String(err)
-            if (
-                attempt !== 0 ||
-                !/high demand|try again later|unavailable|resource_exhausted|overloaded/i.test(
-                    message
-                )
-            ) {
-                log(`Gemini error: ${message}`)
-            }
-            return {
-                status: attempt === 0 ? 502 : 400,
-                error:
-                    attempt === 0
-                        ? message
-                        : `invalid annotation after repair attempt: ${message}; first errors: ${lastErrors}`,
-            }
-        }
-
-        const gate = acceptAnnotation(lines, annotation, text)
-        if (gate.ok) {
-            const { passage } = gate
-            log(
-                `ok (tokens=${passage.tokens.length}, glosses=${passage.glosses.length}, model=${model})`
-            )
-            return { passage }
-        }
-
-        lastErrors = gate.errors
-        log(
-            gate.kind === "assemble"
-                ? `assemble failed: ${gate.errors}`
-                : `${gate.kind === "fidelity" ? "source fidelity" : gate.kind} failed: ${gate.errors}`
-        )
-
-        if (attempt === 0) {
-            contents.push(
+    // Step 2: one semantic repair turn (post-repair failure → 400)
+    contents.push(
+        {
+            role: "model",
+            parts: [{ text: JSON.stringify(initial.annotation) }],
+        },
+        {
+            role: "user",
+            parts: [
                 {
-                    role: "model",
-                    parts: [{ text: JSON.stringify(annotation) }],
+                    text: repairPromptFor(
+                        initialGate.kind,
+                        initialGate.errors,
+                        numberedLines
+                    ),
                 },
-                {
-                    role: "user",
-                    parts: [
-                        {
-                            text: repairPromptFor(
-                                gate.kind,
-                                gate.errors,
-                                numberedLines
-                            ),
-                        },
-                    ],
-                }
-            )
+            ],
+        }
+    )
+
+    const repaired = await requestAnnotation(gemini, contents, "repair", log)
+    if (!repaired.ok) {
+        return {
+            status: STATUS.BAD_REQUEST,
+            error: `invalid annotation after repair attempt: ${repaired.error}; first errors: ${initialGate.errors}`,
         }
     }
+
+    const repairGate = acceptAnnotation(lines, repaired.annotation, text)
+    if (repairGate.ok) {
+        logAccepted(log, repairGate.passage, gemini.model)
+        return { passage: repairGate.passage }
+    }
+    logGateFailure(log, repairGate)
 
     log("giving up after repair")
     return {
-        status: 400,
-        error: `Passage failed validation: ${lastErrors}`,
+        status: STATUS.BAD_REQUEST,
+        error: `Passage failed validation: ${repairGate.errors}`,
+    }
+}
+
+async function handleAiPassageRequest(req, res) {
+    try {
+        const raw = await new Promise((resolve, reject) => {
+            const chunks = []
+            req.on("data", (chunk) => chunks.push(chunk))
+            req.on("end", () =>
+                resolve(Buffer.concat(chunks).toString("utf8"))
+            )
+            req.on("error", reject)
+        })
+
+        let body
+        try {
+            body = raw ? JSON.parse(raw) : {}
+        } catch {
+            res.writeHead(STATUS.BAD_REQUEST, {
+                "Content-Type": "text/plain",
+            })
+            res.end("invalid JSON")
+            return
+        }
+
+        const result = await generatePassage({
+            text: body.text,
+            title: body.title,
+            apiKey: process.env.GEMINI_API_KEY,
+        })
+
+        if (result.error) {
+            res.writeHead(result.status, { "Content-Type": "text/plain" })
+            res.end(result.error)
+            return
+        }
+
+        res.writeHead(STATUS.OK, { "Content-Type": "application/json" })
+        res.end(JSON.stringify(result.passage))
+    } catch (err) {
+        res.writeHead(STATUS.SERVER_ERROR, { "Content-Type": "text/plain" })
+        res.end(errorMessage(err))
     }
 }
 
@@ -356,45 +476,7 @@ function aiPassageMiddleware(req, res, next) {
         return
     }
 
-    ;(async () => {
-        try {
-            const raw = await new Promise((resolve, reject) => {
-                const chunks = []
-                req.on("data", (chunk) => chunks.push(chunk))
-                req.on("end", () =>
-                    resolve(Buffer.concat(chunks).toString("utf8"))
-                )
-                req.on("error", reject)
-            })
-
-            let body
-            try {
-                body = raw ? JSON.parse(raw) : {}
-            } catch {
-                res.writeHead(400, { "Content-Type": "text/plain" })
-                res.end("invalid JSON")
-                return
-            }
-
-            const result = await generatePassage({
-                text: body.text,
-                title: body.title,
-                apiKey: process.env.GEMINI_API_KEY,
-            })
-
-            if (result.error) {
-                res.writeHead(result.status, { "Content-Type": "text/plain" })
-                res.end(result.error)
-                return
-            }
-
-            res.writeHead(200, { "Content-Type": "application/json" })
-            res.end(JSON.stringify(result.passage))
-        } catch (err) {
-            res.writeHead(500, { "Content-Type": "text/plain" })
-            res.end(err instanceof Error ? err.message : String(err))
-        }
-    })()
+    handleAiPassageRequest(req, res)
 }
 
 module.exports = {

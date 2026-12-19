@@ -294,4 +294,44 @@ describe("generatePassage", () => {
         expect(fetchImpl.mock.calls[0][0]).toContain("gemini-flash-lite-latest")
         expect(fetchImpl.mock.calls[1][0]).toContain("gemini-3.1-flash-lite")
     })
+
+    it("falls back to the next model on capacity error during repair", async () => {
+        const bad = {
+            segments: [
+                {
+                    tokens: [
+                        { form: "春眠", transliteration: "", translation: "" },
+                    ],
+                },
+                ...goodAnnotation.segments.slice(1),
+            ],
+            glosses: [],
+        }
+        let calls = 0
+        const fetchImpl = jest.fn(async (url) => {
+            calls += 1
+            if (calls === 1) return geminiOk(bad)
+            if (url.includes("gemini-flash-lite-latest")) {
+                return {
+                    ok: false,
+                    status: 429,
+                    json: async () => ({
+                        error: { message: "RESOURCE_EXHAUSTED" },
+                    }),
+                }
+            }
+            return geminiOk(goodAnnotation)
+        })
+
+        const result = await generatePassage({
+            text: JING_YE_SI_SOURCE,
+            apiKey: "fake",
+            fetchImpl,
+        })
+
+        expect(result.passage).toEqual(good)
+        expect(fetchImpl).toHaveBeenCalledTimes(3)
+        expect(fetchImpl.mock.calls[1][0]).toContain("gemini-flash-lite-latest")
+        expect(fetchImpl.mock.calls[2][0]).toContain("gemini-3.1-flash-lite")
+    })
 })
