@@ -1,5 +1,5 @@
 import type { PassageIndex } from "@/passage/indexPassage";
-import { Gloss, Segment, Token, TokenId } from "@/passage/types";
+import { Segment, Token } from "@/passage/types";
 
 export type TextRun = { type: "text"; value: string };
 export type TokenRun = { type: "token"; token: Token };
@@ -52,37 +52,4 @@ function projectPassage(index: PassageIndex): ProjectedPassage {
     return { paragraphs };
 }
 
-/** Tokens before/after the selection included in Line study context. */
-const STUDY_CONTEXT_RADIUS = 5;
-
-/**
- * Tokens for Line study: focused gloss/selection span, else ±STUDY_CONTEXT_RADIUS
- * around the selected token within its segment (clamped to segment edges).
- */
-function studyTokensFor(
-    index: PassageIndex,
-    selectedToken: TokenId,
-    focusedGloss: Gloss | null
-): Token[] {
-    if (focusedGloss) {
-        return index.tokensInRange(focusedGloss.start, focusedGloss.end);
-    }
-    if (selectedToken < 0) return [];
-    const seg = index.segmentContaining(selectedToken);
-    if (!seg) return [];
-    const tokens = index
-        .tokensInRange(seg.start, seg.end)
-        .sort((a, b) => a.charStart - b.charStart);
-    const centerIdx = tokens.findIndex((t) => t.offset === selectedToken);
-    if (centerIdx < 0) return [];
-    return tokens.slice(
-        Math.max(0, centerIdx - STUDY_CONTEXT_RADIUS),
-        centerIdx + STUDY_CONTEXT_RADIUS + 1
-    );
-}
-
-export {
-    projectPassage,
-    studyTokensFor,
-    STUDY_CONTEXT_RADIUS,
-};
+export { projectPassage };

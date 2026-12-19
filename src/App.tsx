@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import React from "react";
-import { Gloss, Passage, Token } from "@/passage/types";
+import { Gloss, Passage } from "@/passage/types";
 import { getPassageStore } from "@/clients/passageStore";
 import type { PassageListItem } from "@/clients/types";
 import { indexPassage } from "@/passage/indexPassage";
-import { studyTokensFor } from "@/passage/projectPassage";
 import { ReadingColumn } from "@/components/ReadingColumn";
 import {
     CreatePassageDialog,
@@ -29,6 +28,7 @@ function App() {
     const [selectionRange, setSelectionRange] = useState<TokenRange | null>(null);
     const [focusedGloss, setFocusedGloss] = useState<Gloss | null>(null);
     const [showTransliteration, setShowTransliteration] = useState(false);
+    const [showTranslation, setShowTranslation] = useState(false);
     const [dirty, setDirty] = useState(false);
     const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle");
     const [saveError, setSaveError] = useState<string | null>(null);
@@ -50,27 +50,6 @@ function App() {
     const highlightRange = useMemo(
         () => highlightRangeFor(focusedGloss, selectionRange),
         [focusedGloss, selectionRange]
-    );
-
-    const studyFocus = useMemo(() => {
-        if (focusedGloss) return focusedGloss;
-        if (selectionRange && selectionRange.start !== selectionRange.end) {
-            return {
-                id: "__selection",
-                start: selectionRange.start,
-                end: selectionRange.end,
-                content: "",
-            };
-        }
-        return null;
-    }, [focusedGloss, selectionRange]);
-
-    const studyTokens = useMemo(
-        () =>
-            index
-                ? studyTokensFor(index, selectedToken, studyFocus)
-                : ([] as Token[]),
-        [index, selectedToken, studyFocus]
     );
 
     useEffect(() => {
@@ -290,6 +269,14 @@ function App() {
                     />
                     Transliteration
                 </label>
+                <label className="inline-flex items-center gap-2 cursor-pointer">
+                    <input
+                        type="checkbox"
+                        checked={showTranslation}
+                        onChange={(e) => setShowTranslation(e.target.checked)}
+                    />
+                    Translation
+                </label>
                 <button
                     type="button"
                     className="gloss-compose-submit"
@@ -315,8 +302,8 @@ function App() {
                         selectedToken={selectedToken}
                         highlightRange={highlightRange}
                         showTransliteration={showTransliteration}
+                        showTranslation={showTranslation}
                         onSelectToken={onSelectToken}
-                        studyTokens={studyTokens}
                         wordToken={wordToken}
                         selectedGlosses={selectedGlosses}
                         selectionRange={selectionRange}
