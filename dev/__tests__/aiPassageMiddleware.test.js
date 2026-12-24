@@ -27,7 +27,7 @@ const goodRows = boundaryExampleFromPassage(good)
 /** Starts late in the passage, leaving most characters uncovered. */
 const hallucinatedRows = "T | 29 | gùxiāng | hometown"
 
-/** Seed passage as built from filled cells: gloss ids are generated, and
+/** Seed passage as built from boundary rows: gloss ids are generated, and
  * trailing line punctuation stays with the last token of the line. */
 const goodPassage = {
     ...good,

@@ -12,9 +12,11 @@
 
 ## AI authoring
 
-Local create is in (dev-server `POST /api/ai/passage`, annotate-only, write-gate plus one repair). Production stays static.
+Local create is in (dev-server `POST /api/ai/passage`, boundary-only `T | startIndex` / `G` rows assembled deterministically into a `Passage`, validated by schema, invariants, and source fidelity with one repair; live eval harness via `npm run eval:ai`). Production stays static.
 
-Still open: BYOK (key stays on the device) or a backend proxy, and whether assistance is full-passage bootstrap or gloss suggestions only. A shared demo key is a poor fit for a static site.
+- **Long-passage chunking:** Split long inputs by paragraph/line groups (e.g., ~500–800 chars), annotate chunks in parallel, and stitch `segments`, `tokens`, and `glosses` with shifted offsets. Avoids output-length fatigue/skipped boundaries on 4k+ char texts and cuts latency.
+- **Oversized-token guard & grading pass:** Add a deterministic check in `AlignState` (or a `GradeState`) for abnormally long tokens (e.g., >25–30 chars or crossing sentence-ending punctuation) to catch skipped `T` rows when a token stretches across a gap. Optionally add an LLM grading pass on eval fixtures to score linguistic quality (word boundaries, transliterations, glosses).
+- **Production key / hosting:** Still open: BYOK (key stays on the device) or a backend proxy, and whether assistance is full-passage bootstrap or gloss suggestions only. A shared demo key is a poor fit for a static site.
 
 ## Validation
 
