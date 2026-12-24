@@ -43,6 +43,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "jest --config jest.config.js",
+    "eval:ai": "node dev/evalPassage.js",
     "check": "npm run typecheck && npm run lint && npm test"
   }
 }
