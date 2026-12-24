@@ -24,6 +24,7 @@ class PassageContext {
         this.raw = null
         this.rows = null
         this.owners = null
+        this.glossSpans = null
         this.passage = null
         this.failure = null
         this.error = null

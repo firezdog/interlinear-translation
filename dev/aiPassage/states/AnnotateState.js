@@ -20,66 +20,97 @@ function sourceOfPassage(passage) {
     return new SourceIndex(passage.segments.map((s) => s.text).join("\n"))
 }
 
-/** The rows a model would write to produce `passage`. */
-function rowsFromPassage(passage) {
+/**
+ * The counter each source character belongs to when filling in its cell.
+ * Characters between tokens (spaces, trailing punctuation) carry the
+ * preceding token's counter on their line; leading gaps carry the next one.
+ */
+function countersFromPassage(passage) {
     const source = sourceOfPassage(passage)
-    const spans = passage.segments.flatMap((segment, i) => {
-        const { chars } = source.lines[i]
-        return passage.tokens.slice(segment.start, segment.end + 1).map((t) => ({
-            start: chars.find((c) => c.charStart === t.charStart).index,
-            end: chars.find((c) => c.charEnd === t.charEnd).index,
-        }))
+    const counters = Array(source.length).fill(null)
+
+    passage.tokens.forEach((token, i) => {
+        const segmentIndex = passage.segments.findIndex(
+            (s) => token.offset >= s.start && token.offset <= s.end
+        )
+        for (const c of source.lines[segmentIndex].chars) {
+            if (c.charStart >= token.charStart && c.charEnd <= token.charEnd) {
+                counters[c.index] = i + 1
+            }
+        }
     })
 
+    for (const line of source.lines) {
+        let current =
+            line.chars.map((c) => counters[c.index]).find((v) => v !== null) ?? 1
+        for (const c of line.chars) {
+            if (counters[c.index] === null) counters[c.index] = current
+            else current = counters[c.index]
+        }
+    }
+
+    return { source, counters }
+}
+
+function filledCells(source, counters) {
+    return source.lines
+        .map((line) =>
+            line.chars.map((c) => `${c.index}=${counters[c.index]}`).join(", ")
+        )
+        .join("\n")
+}
+
+/** The filled table a model would return to produce `passage`. */
+function counterExampleFromPassage(passage) {
+    const { source, counters } = countersFromPassage(passage)
     const tokenRows = passage.tokens.map((t, i) =>
-        [
-            "T",
-            `${spans[i].start}-${spans[i].end}`,
-            t.content,
-            t.transliteration,
-            t.translation,
-        ].join(" | ")
+        ["T", String(i + 1), t.transliteration, t.translation].join(" | ")
     )
     const glossRows = passage.glosses.map((g) =>
-        ["G", `${spans[g.start].start}-${spans[g.end].end}`, g.content].join(" | ")
+        [
+            "G",
+            g.start === g.end ? String(g.start + 1) : `${g.start + 1}-${g.end + 1}`,
+            g.content,
+        ].join(" | ")
     )
-    return [...tokenRows, ...glossRows].join("\n")
+    return [filledCells(source, counters), ...tokenRows, ...glossRows].join("\n")
 }
 
 const SYSTEM_INSTRUCTION = [
-    "You annotate source lines for an interlinear language-study Passage.",
-    "Every source character is given as index:character. Indices run on across lines. ␠ stands for a space.",
+    "You annotate source lines for an interlinear language-study Passage by filling in a printed character table.",
+    "The source is already printed as cells, index:character. Indices run on across lines. ␠ stands for a space.",
+    "Do not rewrite the source text. Do not give ranges.",
     "",
-    "Respond with rows only, one per line, columns separated by |. No JSON, no markdown, no header, no commentary.",
+    "Keep a token counter in your head. It starts at 1 for cell 0.",
+    "Read the cells left to right, line by line. Every cell gets a counter number:",
+    "- If the cell continues the current token (including trailing spaces or punctuation after it), write the current counter value again.",
+    "- If the cell begins a new token, increase the counter by 1 first, then write that new value.",
+    "A token is a meaningful word, compound, or grammatical particle, not one character each unless appropriate. Never skip a cell.",
+    "- Do not increase the counter between a base character and its combining marks; those cells share the same counter.",
     "",
-    "T | start-end | text | transliteration | translation",
-    "G | start-end | note",
-    "",
-    "T rows assign characters to tokens:",
-    "- Adjacent characters can share a token. Group them into meaningful words/compounds (not one character each unless appropriate).",
-    "- start-end are the indices of the token's first and last characters, inclusive.",
-    "- text repeats exactly those characters, with ordinary spaces instead of ␠.",
-    "- Go left to right, line by line. Tokens never overlap or cross lines. Every word must belong to a token.",
-    "- Spaces and punctuation can join a token when they are part of it; otherwise leave them unassigned.",
-    "- transliteration: Latin phonetics (pinyin with tones, romaji, etc.); leave empty if unknown.",
-    "- translation: short literal/idiomatic meaning of the token.",
-    "",
-    "G rows are study notes, after all T rows:",
-    "- start-end are source character indices, the same ones T rows use.",
-    "- Write a few high-value notes (about 2-8), not one per token; overlapping ranges are fine.",
-    "- Prefer scholarship-backed explanations when useful; use the title only as context.",
+    "Respond with three parts only, no JSON, no markdown, no commentary:",
+    "1. The filled cells, in index order: index=counter, index=counter, ...",
+    "2. One token definition per counter value, in counter order:",
+    "   T | counter | transliteration | translation",
+    "   transliteration: Latin phonetics (pinyin with tones, romaji, etc.); leave empty if unknown.",
+    "   translation: short literal/idiomatic meaning of that token.",
+    "3. A few high-value gloss notes (about 2-8), after the token definitions:",
+    "   G | counter | note",
+    "   G | firstCounter-lastCounter | note",
+    "   Gloss counters refer to token counter values. Overlapping ranges are fine.",
+    "   Prefer scholarship-backed explanations when useful; use the title only as context.",
     "",
     "Example (format only; do not copy its wording onto other texts).",
     "Source lines:",
     renderNumberedLines(sourceOfPassage(fewShotPassage)),
     "Response:",
-    rowsFromPassage(fewShotPassage),
+    counterExampleFromPassage(fewShotPassage),
 ].join("\n")
 
 function initialPrompt(source, title) {
     const trimmedTitle = String(title ?? "").trim()
     return [
-        "Annotate these source lines. Use the text as given; do not substitute another version of it.",
+        "Fill in this character table. Use the text as given; do not substitute another version of it.",
         ...(trimmedTitle ? [`Title (context only): ${trimmedTitle}`] : []),
         "Source lines:",
         renderNumberedLines(source),
@@ -87,8 +118,8 @@ function initialPrompt(source, title) {
 }
 
 /**
- * Ask the AI client to annotate the source lines. Writes `context.raw`.
- * Owns the prompt: the row format, how the source is shown, and the example.
+ * Ask the AI client to fill in the character table. Writes `context.raw`.
+ * Owns the prompt: how the table is shown, the counter rules, and the example.
  * Failover is handled inside `client.generate`.
  */
 class AnnotateState extends State {
@@ -118,4 +149,4 @@ class AnnotateState extends State {
     }
 }
 
-module.exports = { AnnotateState, renderNumberedLines, rowsFromPassage }
+module.exports = { AnnotateState, renderNumberedLines, counterExampleFromPassage }

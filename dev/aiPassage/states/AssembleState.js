@@ -65,7 +65,7 @@ function toPassageToken({ line, owner, chars }, offset) {
 }
 
 /** Read the Passage off the character table. */
-function assemble(source, owners, glossRows) {
+function assemble(source, owners, glossSpans) {
     const tokens = source.lines.flatMap((line) => runsByOwner(line, owners))
     return {
         offset: 0,
@@ -75,7 +75,7 @@ function assemble(source, owners, glossRows) {
             ...tokenRange(tokens, (token) => token.line === line),
         })),
         tokens: tokens.map(toPassageToken),
-        glosses: glossRows
+        glosses: glossSpans
             .map((row) => ({
                 ...tokenRange(tokens, (token) => touches(token, row)),
                 content: row.content,
@@ -96,11 +96,7 @@ class AssembleState extends State {
     }
 
     run(context) {
-        context.passage = assemble(
-            context.source,
-            context.owners,
-            context.rows.glosses
-        )
+        context.passage = assemble(context.source, context.owners, context.glossSpans)
         return "passed"
     }
 }

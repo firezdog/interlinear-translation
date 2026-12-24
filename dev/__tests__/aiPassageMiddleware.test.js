@@ -11,7 +11,7 @@ const {
 const { validatePassageJson } = require("../../src/passage/validatePassageSchema")
 const { checkSourceFidelity } = require("../../src/passage/checkSourceFidelity")
 const { checkPassageInvariants } = require("../../src/passage/checkPassageInvariants")
-const { rowsFromPassage } = require("../aiPassage/states/AnnotateState")
+const { counterExampleFromPassage } = require("../aiPassage/states/AnnotateState")
 const good = require("../../public/passages/jing-ye-si/1.json")
 
 /** Spaced lines matching jing-ye-si seed segment texts. */
@@ -22,14 +22,26 @@ const JING_YE_SI_SOURCE = [
     "低頭 思 故鄉。",
 ].join("\n")
 
-const goodRows = rowsFromPassage(good)
+const goodRows = counterExampleFromPassage(good)
 
-/** Readable rows, but none of the text is in the source. */
-const hallucinatedRows = "T | 0-1 | 春眠 | chūnmián | spring sleep"
+/** Filled cells for only the first two characters; the rest is missing. */
+const hallucinatedRows = "0=1, 1=1\nT | 1 | chūnmián | spring sleep"
 
-/** The seed passage as the server builds it: gloss ids are generated. */
+/** Seed passage as built from filled cells: gloss ids are generated, and
+ * trailing line punctuation stays with the last token of the line. */
 const goodPassage = {
     ...good,
+    tokens: good.tokens.map((token) => {
+        const segment = good.segments.find(
+            (s) => token.offset >= s.start && token.offset <= s.end
+        )
+        if (token.offset !== segment.end) return token
+        return {
+            ...token,
+            content: segment.text.slice(token.charStart),
+            charEnd: segment.text.length,
+        }
+    }),
     glosses: good.glosses.map((gloss, i) => ({ ...gloss, id: `g-${i}` })),
 }
 
@@ -126,9 +138,12 @@ describe("generatePassage", () => {
         expect(body.contents[0].parts[0].text).toContain(
             "L0: 0:床 1:前 2:␠ 3:明 4:月 5:␠ 6:光 7:，"
         )
+        expect(body.systemInstruction.parts[0].text).toContain(
+            "0=1, 1=1, 2=1, 3=2, 4=2, 5=2, 6=3, 7=3"
+        )
     })
 
-    it("repairs once when the first rows do not match the source", async () => {
+    it("repairs once when the first filled table is incomplete", async () => {
         let calls = 0
         const fetchImpl = jest.fn(async () => {
             calls += 1
@@ -149,10 +164,10 @@ describe("generatePassage", () => {
             "model",
             "user",
         ])
-        expect(secondBody.contents[2].parts[0].text).toMatch(/not covered/i)
+        expect(secondBody.contents[2].parts[0].text).toMatch(/missing/i)
     })
 
-    it("returns 400 when repair still does not match the source", async () => {
+    it("returns 400 when repair still leaves cells unfilled", async () => {
         const fetchImpl = jest.fn(async () => geminiOk(hallucinatedRows))
 
         const result = await generatePassage({
@@ -162,7 +177,7 @@ describe("generatePassage", () => {
         })
 
         expect(result.failure).toBe("invalid_output")
-        expect(result.error).toMatch(/have no token/)
+        expect(result.error).toMatch(/have no counter/)
         expect(fetchImpl).toHaveBeenCalledTimes(2)
     })
 

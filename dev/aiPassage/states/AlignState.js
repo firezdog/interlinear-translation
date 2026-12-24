@@ -1,71 +1,98 @@
 const { State } = require("./State")
 
-/** Share of required characters that may go unclaimed before we ask again. */
-const MAX_UNCLAIMED = 0.1
-
-/** Every index at which `text` occurs in the source. */
-function occurrences(text, source) {
-    const wanted = [...text]
-    return source.chars
-        .map(({ index }) => index)
-        .filter((start) =>
-            wanted.every((char, i) => source.chars[start + i]?.char === char)
-        )
-}
-
-/** Strip whitespace and combining marks for fallback matching against the stated span. */
-function skeleton(s) {
-    return s.normalize("NFD").replace(/[\s\p{M}]+/gu, "")
-}
+/** Share of required characters that may go unfilled before we ask again. */
+const MAX_UNFILLED = 0.1
 
 /**
- * Put a row where its text occurs nearest to where the model said it was.
- * If the echoed text dropped spaces or diacritics, accept the stated span when
- * its skeleton matches. Returns null when the text does not match the source.
+ * The character table: owners[i] is the token definition character i belongs
+ * to, or null when its cell was never filled. Counters without a definition
+ * get a blank definition unique to that counter.
  */
-function place(row, source) {
-    const distance = (start) => Math.abs(start - row.start)
-    const [start] = occurrences(row.text, source).sort(
-        (a, b) => distance(a) - distance(b)
-    )
-    if (start !== undefined) {
-        return { row, start, end: start + [...row.text].length }
-    }
-    if (row.start < source.length && row.end < source.length) {
-        const slice = source.chars
-            .slice(row.start, row.end + 1)
-            .map((c) => c.char)
-            .join("")
-        if (skeleton(row.text) && skeleton(row.text) === skeleton(slice)) {
-            return { row, start: row.start, end: row.end + 1 }
+function ownersFor(source, { cells, definitions }) {
+    const blankByCounter = new Map()
+    const ownerFor = (counter) => {
+        if (definitions.has(counter)) return definitions.get(counter)
+        if (!blankByCounter.has(counter)) {
+            blankByCounter.set(counter, { transliteration: "", translation: "" })
         }
+        return blankByCounter.get(counter)
     }
-    return null
-}
 
-/**
- * The character table: owners[i] is the row that character i belongs to, or
- * null. Rows claim in order, and only characters that are still free.
- */
-function claim(placements, length) {
-    const owners = Array(length).fill(null)
-    for (const { row, start, end } of placements) {
-        for (let i = start; i < end; i++) owners[i] ??= row
+    const owners = Array(source.length).fill(null)
+    for (const [index, counter] of cells) {
+        if (index >= 0 && index < source.length) owners[index] = ownerFor(counter)
     }
     return owners
 }
 
-function unclaimedFeedback(unclaimed) {
+/** Counter values used in cells that have no token definition. */
+function missingDefinitions({ cells, definitions }) {
+    const used = new Set(cells.values())
+    return [...used].filter((id) => !definitions.has(id)).sort((a, b) => a - b)
+}
+
+/** Count runs of each counter within each line; counters with more than one run were reused. */
+function reusedCounters(source, cells) {
+    const runs = new Map()
+    for (const line of source.lines) {
+        let previous = null
+        for (const c of line.chars) {
+            const counter = cells.get(c.index) ?? null
+            if (counter !== null && counter !== previous) {
+                runs.set(counter, (runs.get(counter) ?? 0) + 1)
+            }
+            previous = counter
+        }
+    }
+    return [...runs.entries()]
+        .filter(([, count]) => count > 1)
+        .map(([id]) => id)
+        .sort((a, b) => a - b)
+}
+
+/** Gloss counter ranges as character spans; ranges touching no cell are dropped. */
+function glossSpansFor(source, cells, glossRows) {
+    return glossRows
+        .map((row) => {
+            const touched = source.chars.filter((c) => {
+                const counter = cells.get(c.index)
+                return counter !== undefined && counter >= row.start && counter <= row.end
+            })
+            if (touched.length === 0) return null
+            return { start: touched[0].index, end: touched.at(-1).index, content: row.content }
+        })
+        .filter(Boolean)
+}
+
+function unfilledFeedback(unfilled) {
     return [
-        "Too many characters in that response were not covered by a T row whose text matches the source.",
-        `Missing: ${unclaimed.map((c) => `${c.index}:${c.char}`).join(" ")}`,
-        "Return the complete set of T and G rows again, covering every word of the numbered source lines.",
+        "Too many characters in that response were not filled in the table.",
+        `Missing: ${unfilled.slice(0, 40).map((c) => `${c.index}:${c.char}`).join(" ")}`,
+        "Return the complete filled table again. Every cell gets a counter number; never skip a cell.",
+    ].join("\n")
+}
+
+function missingDefinitionsFeedback(ids) {
+    return [
+        "Some counter values have no token definition.",
+        `Missing definitions: ${ids.join(", ")}`,
+        "Add a T row (T | counter | transliteration | translation) for every counter value used in the filled cells.",
+    ].join("\n")
+}
+
+function reusedCountersFeedback(ids) {
+    return [
+        "Some counter values were reused for separate tokens.",
+        `Reused counters: ${ids.join(", ")}`,
+        "Use a new counter value for each new token. Increase the counter when a new token begins and never reuse a value.",
     ].join("\n")
 }
 
 /**
- * Decide which row each source character belongs to. Writes `context.owners`.
- * Owns placement, claiming, and how much of the source must be covered.
+ * Turn filled cells into character owners. Writes `context.owners` and
+ * `context.glossSpans`.
+ * Owns coverage: every required character filled, every counter defined
+ * exactly once, and no counter reused for separate tokens.
  */
 class AlignState extends State {
     constructor(transitions = {}) {
@@ -74,29 +101,43 @@ class AlignState extends State {
 
     run(context) {
         const { source, rows } = context
-        const placements = rows.tokens
-            .map((row) => place(row, source))
-            .filter(Boolean)
-        const owners = claim(placements, source.length)
+        const owners = ownersFor(source, rows)
 
         const required = source.chars.filter((c) => c.required)
-        const unclaimed = required.filter((c) => owners[c.index] === null)
-        const coverage = `${unclaimed.length} of ${required.length} characters have no token`
+        const unfilled = required.filter((c) => owners[c.index] === null)
+        const missingDefs = missingDefinitions(rows)
+        const reused = reusedCounters(source, rows.cells)
 
-        if (unclaimed.length > required.length * MAX_UNCLAIMED) {
+        const errors = []
+        const feedback = []
+        if (unfilled.length > required.length * MAX_UNFILLED) {
+            errors.push(`${unfilled.length} of ${required.length} characters have no counter`)
+            feedback.push(unfilledFeedback(unfilled))
+        }
+        if (missingDefs.length > 0) {
+            errors.push(`missing token definitions for counters ${missingDefs.join(", ")}`)
+            feedback.push(missingDefinitionsFeedback(missingDefs))
+        }
+        if (reused.length > 0) {
+            errors.push(`counters reused for separate tokens: ${reused.join(", ")}`)
+            feedback.push(reusedCountersFeedback(reused))
+        }
+
+        if (errors.length > 0) {
             return this.reject(context, {
                 label: "align",
-                errors: coverage,
-                feedback: unclaimedFeedback(unclaimed),
+                errors: errors.join("; "),
+                feedback: feedback.join("\n"),
             })
         }
 
         context.log(
-            `aligned ${placements.length}/${rows.tokens.length} rows; ${coverage}`
+            `aligned ${rows.cells.size} cells, ${rows.definitions.size} definitions; ${unfilled.length} of ${required.length} characters unfilled`
         )
         context.owners = owners
+        context.glossSpans = glossSpansFor(source, rows.cells, rows.glosses)
         return "passed"
     }
 }
 
-module.exports = { AlignState, claim }
+module.exports = { AlignState }

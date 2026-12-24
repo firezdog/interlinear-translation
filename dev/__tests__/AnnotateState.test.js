@@ -14,8 +14,9 @@ describe("AnnotateState", () => {
         expect(contents[0].parts[0].text).toContain(
             "L0: 0:a 1:␠ 2:b 3:,\nL1: 4:𠮷 5:c"
         )
+        expect(systemInstruction).toContain("0=1, 1=1, 2=1, 3=2, 4=2, 5=2, 6=3, 7=3")
         expect(systemInstruction).toContain(
-            "T | 3-4 | 明月 | míngyuè | bright moon"
+            "T | 1 | chuángqián | before the bed"
         )
     })
 

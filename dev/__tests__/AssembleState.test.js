@@ -1,22 +1,17 @@
 const { SourceIndex } = require("../aiPassage/SourceIndex")
-const { claim } = require("../aiPassage/states/AlignState")
 const { AssembleState } = require("../aiPassage/states")
 const { checkPassageInvariants } = require("../../src/passage/checkPassageInvariants")
 const { validatePassageJson } = require("../../src/passage/validatePassageSchema")
 const { fakeContext, tokenRow } = require("../testing/fakeContext")
 
-/** Assemble with each row placed exactly where it says it is. */
-function assemble(text, tokens, glosses = []) {
+/** Assemble with each token painted onto exactly the characters it names. */
+function assemble(text, tokens, glossSpans = []) {
     const { length } = new SourceIndex(text)
-    const placements = tokens.map((row) => ({
-        row,
-        start: row.start,
-        end: row.end + 1,
-    }))
-    const context = fakeContext(text, {
-        rows: { tokens, glosses },
-        owners: claim(placements, length),
-    })
+    const owners = Array(length).fill(null)
+    for (const row of tokens) {
+        for (let i = row.start; i <= row.end; i++) owners[i] ??= row
+    }
+    const context = fakeContext(text, { owners, glossSpans })
     expect(new AssembleState().run(context)).toBe("passed")
     return context.passage
 }
