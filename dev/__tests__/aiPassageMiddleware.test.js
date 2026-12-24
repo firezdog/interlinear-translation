@@ -4,8 +4,6 @@
 
 const {
     generatePassage,
-    normalizeAnnotation,
-    parseJsonObject,
     createPassageStates,
     aiPassageMiddleware,
     State,
@@ -13,12 +11,7 @@ const {
 const { validatePassageJson } = require("../../src/passage/validatePassageSchema")
 const { checkSourceFidelity } = require("../../src/passage/checkSourceFidelity")
 const { checkPassageInvariants } = require("../../src/passage/checkPassageInvariants")
-const {
-    splitSourceLines,
-    assemblePassageFromAnnotation,
-    annotationFromPassage,
-} = require("../../src/passage/assemblePassageFromAnnotation")
-const { Annotation } = require("../aiPassage/Annotation")
+const { rowsFromPassage } = require("../aiPassage/states/AnnotateState")
 const good = require("../../public/passages/jing-ye-si/1.json")
 
 /** Spaced lines matching jing-ye-si seed segment texts. */
@@ -29,16 +22,25 @@ const JING_YE_SI_SOURCE = [
     "低頭 思 故鄉。",
 ].join("\n")
 
-const goodAnnotation = annotationFromPassage(good)
+const goodRows = rowsFromPassage(good)
 
-function geminiOk(body) {
+/** Readable rows, but none of the text is in the source. */
+const hallucinatedRows = "T | 0-1 | 春眠 | chūnmián | spring sleep"
+
+/** The seed passage as the server builds it: gloss ids are generated. */
+const goodPassage = {
+    ...good,
+    glosses: good.glosses.map((gloss, i) => ({ ...gloss, id: `g-${i}` })),
+}
+
+function geminiOk(text) {
     return {
         ok: true,
         json: async () => ({
             candidates: [
                 {
                     content: {
-                        parts: [{ text: JSON.stringify(body) }],
+                        parts: [{ text }],
                     },
                 },
             ],
@@ -55,59 +57,6 @@ describe("validatePassageJson", () => {
         const result = validatePassageJson({ offset: 0 })
         expect(result.ok).toBe(false)
         expect(result.errors).toMatch(/required/i)
-    })
-})
-
-describe("normalizeAnnotation / parseJsonObject", () => {
-    it("passes through form-based annotations", () => {
-        expect(normalizeAnnotation(goodAnnotation)).toEqual(goodAnnotation)
-    })
-
-    it("converts a full Passage into an annotation", () => {
-        expect(normalizeAnnotation(good)).toEqual(goodAnnotation)
-    })
-
-    it("parses fenced JSON", () => {
-        expect(parseJsonObject('```json\n{"a":1}\n```')).toEqual({ a: 1 })
-    })
-})
-
-describe("assemblePassageFromAnnotation", () => {
-    it("builds a passage matching the few-shot from its annotation", () => {
-        const lines = splitSourceLines(JING_YE_SI_SOURCE)
-        const result = assemblePassageFromAnnotation(lines, goodAnnotation)
-        expect(result.error).toBeUndefined()
-        expect(result.passage).toEqual(good)
-    })
-
-    it("rejects a form not in the line", () => {
-        const lines = splitSourceLines(JING_YE_SI_SOURCE)
-        const bad = {
-            segments: [
-                {
-                    tokens: [
-                        {
-                            form: "春眠",
-                            transliteration: "",
-                            translation: "",
-                        },
-                    ],
-                },
-                ...goodAnnotation.segments.slice(1),
-            ],
-            glosses: [],
-        }
-        const result = assemblePassageFromAnnotation(lines, bad)
-        expect(result.error).toMatch(/not found/i)
-    })
-
-    it("rejects wrong segment count", () => {
-        const lines = splitSourceLines(JING_YE_SI_SOURCE)
-        const result = assemblePassageFromAnnotation(lines, {
-            segments: goodAnnotation.segments.slice(0, 1),
-            glosses: [],
-        })
-        expect(result.error).toMatch(/line count/i)
     })
 })
 
@@ -139,33 +88,6 @@ describe("checkSourceFidelity", () => {
     })
 })
 
-describe("Annotation.accept", () => {
-    it("accepts a good annotation", () => {
-        const lines = splitSourceLines(JING_YE_SI_SOURCE)
-        const result = Annotation.accept(lines, goodAnnotation, JING_YE_SI_SOURCE)
-        expect(result).toEqual({ ok: true, passage: good })
-    })
-
-    it("returns assemble kind when a form is missing", () => {
-        const lines = splitSourceLines(JING_YE_SI_SOURCE)
-        const bad = {
-            segments: [
-                {
-                    tokens: [
-                        { form: "春眠", transliteration: "", translation: "" },
-                    ],
-                },
-                ...goodAnnotation.segments.slice(1),
-            ],
-            glosses: [],
-        }
-        const result = Annotation.accept(lines, bad, JING_YE_SI_SOURCE)
-        expect(result.ok).toBe(false)
-        expect(result.kind).toBe("assemble")
-        expect(result.errors).toMatch(/not found/i)
-    })
-})
-
 describe("generatePassage", () => {
     it("returns 503 when apiKey is missing", async () => {
         const result = await generatePassage({
@@ -187,8 +109,8 @@ describe("generatePassage", () => {
         })
     })
 
-    it("assembles a validated passage from annotation JSON", async () => {
-        const fetchImpl = jest.fn(async () => geminiOk(goodAnnotation))
+    it("assembles a validated passage from rows", async () => {
+        const fetchImpl = jest.fn(async () => geminiOk(goodRows))
 
         const result = await generatePassage({
             text: JING_YE_SI_SOURCE,
@@ -197,37 +119,20 @@ describe("generatePassage", () => {
             fetchImpl,
         })
 
-        expect(result.passage).toEqual(good)
+        expect(result.passage).toEqual(goodPassage)
         expect(fetchImpl).toHaveBeenCalledTimes(1)
         const body = JSON.parse(fetchImpl.mock.calls[0][1].body)
-        expect(body.systemInstruction.parts[0].text).toMatch(
-            /Do NOT return segment\.text/
+        expect(body.generationConfig.responseMimeType).toBe("text/plain")
+        expect(body.contents[0].parts[0].text).toContain(
+            "L0: 0:床 1:前 2:␠ 3:明 4:月 5:␠ 6:光 7:，"
         )
     })
 
-    it("repairs once when the first annotation fails to assemble", async () => {
+    it("repairs once when the first rows do not match the source", async () => {
         let calls = 0
         const fetchImpl = jest.fn(async () => {
             calls += 1
-            return geminiOk(
-                calls === 1
-                    ? {
-                          segments: [
-                              {
-                                  tokens: [
-                                      {
-                                          form: "春眠",
-                                          transliteration: "",
-                                          translation: "",
-                                      },
-                                  ],
-                              },
-                              ...goodAnnotation.segments.slice(1),
-                          ],
-                          glosses: [],
-                      }
-                    : goodAnnotation
-            )
+            return geminiOk(calls === 1 ? hallucinatedRows : goodRows)
         })
 
         const result = await generatePassage({
@@ -236,7 +141,7 @@ describe("generatePassage", () => {
             fetchImpl,
         })
 
-        expect(result.passage).toEqual(good)
+        expect(result.passage).toEqual(goodPassage)
         expect(fetchImpl).toHaveBeenCalledTimes(2)
         const secondBody = JSON.parse(fetchImpl.mock.calls[1][1].body)
         expect(secondBody.contents.map((c) => c.role)).toEqual([
@@ -244,22 +149,11 @@ describe("generatePassage", () => {
             "model",
             "user",
         ])
-        expect(secondBody.contents[2].parts[0].text).toMatch(/assembled/i)
+        expect(secondBody.contents[2].parts[0].text).toMatch(/not covered/i)
     })
 
-    it("returns 400 when repair still fails assembly", async () => {
-        const bad = {
-            segments: [
-                {
-                    tokens: [
-                        { form: "春眠", transliteration: "", translation: "" },
-                    ],
-                },
-                ...goodAnnotation.segments.slice(1),
-            ],
-            glosses: [],
-        }
-        const fetchImpl = jest.fn(async () => geminiOk(bad))
+    it("returns 400 when repair still does not match the source", async () => {
+        const fetchImpl = jest.fn(async () => geminiOk(hallucinatedRows))
 
         const result = await generatePassage({
             text: JING_YE_SI_SOURCE,
@@ -268,7 +162,7 @@ describe("generatePassage", () => {
         })
 
         expect(result.failure).toBe("invalid_output")
-        expect(result.error).toMatch(/validation|not found|assemble/i)
+        expect(result.error).toMatch(/have no token/)
         expect(fetchImpl).toHaveBeenCalledTimes(2)
     })
 
@@ -286,7 +180,7 @@ describe("generatePassage", () => {
                     }),
                 }
             }
-            return geminiOk(goodAnnotation)
+            return geminiOk(goodRows)
         })
 
         const result = await generatePassage({
@@ -295,28 +189,17 @@ describe("generatePassage", () => {
             fetchImpl,
         })
 
-        expect(result.passage).toEqual(good)
+        expect(result.passage).toEqual(goodPassage)
         expect(fetchImpl).toHaveBeenCalledTimes(2)
         expect(fetchImpl.mock.calls[0][0]).toContain("gemini-flash-lite-latest")
         expect(fetchImpl.mock.calls[1][0]).toContain("gemini-3.1-flash-lite")
     })
 
     it("falls back to the next model on capacity error during repair", async () => {
-        const bad = {
-            segments: [
-                {
-                    tokens: [
-                        { form: "春眠", transliteration: "", translation: "" },
-                    ],
-                },
-                ...goodAnnotation.segments.slice(1),
-            ],
-            glosses: [],
-        }
         let calls = 0
         const fetchImpl = jest.fn(async (url) => {
             calls += 1
-            if (calls === 1) return geminiOk(bad)
+            if (calls === 1) return geminiOk(hallucinatedRows)
             if (url.includes("gemini-flash-lite-latest")) {
                 return {
                     ok: false,
@@ -326,7 +209,7 @@ describe("generatePassage", () => {
                     }),
                 }
             }
-            return geminiOk(goodAnnotation)
+            return geminiOk(goodRows)
         })
 
         const result = await generatePassage({
@@ -335,14 +218,14 @@ describe("generatePassage", () => {
             fetchImpl,
         })
 
-        expect(result.passage).toEqual(good)
+        expect(result.passage).toEqual(goodPassage)
         expect(fetchImpl).toHaveBeenCalledTimes(3)
         expect(fetchImpl.mock.calls[1][0]).toContain("gemini-flash-lite-latest")
         expect(fetchImpl.mock.calls[2][0]).toContain("gemini-3.1-flash-lite")
     })
 
     it("feeds feedback from a grade state into the next annotate", async () => {
-        const fetchImpl = jest.fn(async () => geminiOk(goodAnnotation))
+        const fetchImpl = jest.fn(async () => geminiOk(goodRows))
         let gradeCalls = 0
 
         class GradeState extends State {
@@ -369,7 +252,7 @@ describe("generatePassage", () => {
             states,
         })
 
-        expect(result.passage).toEqual(good)
+        expect(result.passage).toEqual(goodPassage)
         expect(fetchImpl).toHaveBeenCalledTimes(2)
         const secondBody = JSON.parse(fetchImpl.mock.calls[1][1].body)
         expect(secondBody.contents[2].parts[0].text).toBe(

@@ -1,15 +1,16 @@
 /**
  * Dev-only webpack-dev-server middleware: POST /api/ai/passage
- * We own source lines / segment.text / token.content.
- * Gemini only returns token forms + translit/translation + glosses.
+ * We own the source text and build the Passage from it.
+ * Gemini only returns rows assigning numbered characters to tokens and glosses.
  */
 
 const { AiPassageEndpoint } = require("./aiPassage/AiPassageEndpoint")
-const { Annotation } = require("./aiPassage/Annotation")
 const { GeminiClient } = require("./aiPassage/GeminiClient")
 const { PassageContext, PassageRun } = require("./aiPassage/PassageRun")
 const {
+    AlignState,
     AnnotateState,
+    AssembleState,
     ParseState,
     State,
     TerminalState,
@@ -29,16 +30,15 @@ function aiPassageMiddleware(req, res, next) {
 module.exports = {
     aiPassageMiddleware,
     generatePassage: PassageRun.generate,
-    normalizeAnnotation: Annotation.normalize,
-    parseJsonObject: Annotation.parse,
     createPassageStates: PassageRun.createStates,
     GeminiClient,
-    Annotation,
     PassageRun,
     PassageContext,
     State,
     AnnotateState,
     ParseState,
+    AlignState,
+    AssembleState,
     ValidateState,
     TerminalState,
 }

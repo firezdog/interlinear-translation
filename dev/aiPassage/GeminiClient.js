@@ -64,7 +64,7 @@ class GeminiClient {
                     },
                     contents,
                     generationConfig: {
-                        responseMimeType: "application/json",
+                        responseMimeType: "text/plain",
                         temperature,
                     },
                 }),

@@ -1,9 +1,9 @@
-const {
-    splitSourceLines,
-} = require("../../src/passage/assemblePassageFromAnnotation")
 const { GeminiClient } = require("./GeminiClient")
+const { SourceIndex } = require("./SourceIndex")
 const {
+    AlignState,
     AnnotateState,
+    AssembleState,
     ParseState,
     TerminalState,
     ValidateState,
@@ -14,16 +14,16 @@ const MAX_ATTEMPTS = 2
 
 /** Shared state carried through a single passage run. */
 class PassageContext {
-    constructor({ lines, numberedLines, text, title, maxAttempts }) {
-        this.lines = lines
-        this.numberedLines = numberedLines
+    constructor({ source, text, title, maxAttempts }) {
+        this.source = source
         this.text = text
         this.title = title
         this.maxAttempts = maxAttempts
         this.attempts = 0
         this.contents = []
         this.raw = null
-        this.annotation = null
+        this.rows = null
+        this.owners = null
         this.passage = null
         this.failure = null
         this.error = null
@@ -38,9 +38,9 @@ class PassageContext {
         console.log(`[ai-passage] ${msg} (+${Date.now() - this.started}ms)`)
     }
 
-    recordFeedback(feedback, modelText = this.raw) {
+    recordFeedback(feedback) {
         this.contents.push(
-            { role: "model", parts: [{ text: modelText }] },
+            { role: "model", parts: [{ text: this.raw }] },
             { role: "user", parts: [{ text: feedback }] }
         )
     }
@@ -58,7 +58,9 @@ class PassageContext {
  *
  * Default policy:
  *   annotate: passed -> parse,    failed -> failed
- *   parse:    passed -> validate, retry  -> annotate, failed -> failed
+ *   parse:    passed -> align,    retry  -> annotate, failed -> failed
+ *   align:    passed -> assemble, retry  -> annotate, failed -> failed
+ *   assemble: passed -> validate
  *   validate: passed -> done,     retry  -> annotate, failed -> failed
  */
 class PassageRun {
@@ -73,16 +75,7 @@ class PassageRun {
         if (typeof text !== "string" || !text.trim()) {
             return { failure: "invalid_request", error: "text is required" }
         }
-
-        const lines = splitSourceLines(text)
-        if (lines.length === 0) {
-            return { failure: "invalid_request", error: "text is required" }
-        }
-
-        const numberedLines = lines
-            .map((line, i) => `[${i}] ${line}`)
-            .join("\n")
-        return { lines, numberedLines }
+        return {}
     }
 
     static createStates() {
@@ -90,13 +83,17 @@ class PassageRun {
         const failed = new TerminalState("failed")
         const annotate = new AnnotateState()
         const parse = new ParseState()
+        const align = new AlignState()
+        const assemble = new AssembleState()
         const validate = new ValidateState()
 
         annotate.transitions = { passed: parse, failed }
-        parse.transitions = { passed: validate, retry: annotate, failed }
+        parse.transitions = { passed: align, retry: annotate, failed }
+        align.transitions = { passed: assemble, retry: annotate, failed }
+        assemble.transitions = { passed: validate }
         validate.transitions = { passed: done, retry: annotate, failed }
 
-        return { annotate, parse, validate, done, failed }
+        return { annotate, parse, align, assemble, validate, done, failed }
     }
 
     /**
@@ -113,10 +110,9 @@ class PassageRun {
         const validated = PassageRun.validateInput({ apiKey, text })
         if (validated.error) return validated
 
-        const { lines, numberedLines } = validated
+        const source = new SourceIndex(text)
         const context = new PassageContext({
-            lines,
-            numberedLines,
+            source,
             text,
             title,
             maxAttempts,
@@ -128,7 +124,7 @@ class PassageRun {
         })
 
         context.log(
-            `start title=${JSON.stringify(title ?? "")} lines=${lines.length} chars=${text.length}`
+            `start title=${JSON.stringify(title ?? "")} lines=${source.lines.length} chars=${source.length}`
         )
 
         const run = new PassageRun({
