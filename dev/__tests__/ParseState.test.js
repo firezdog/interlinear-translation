@@ -8,45 +8,39 @@ function parse(raw, overrides) {
 }
 
 describe("ParseState", () => {
-    it("reads filled cells, definitions, and gloss rows", () => {
+    it("reads token boundary rows and gloss rows", () => {
         const { outcome, rows } = parse(
             [
-                "0=1, 1=1, 2=1, 3=2, 4=2",
-                "T | 1 | chuángqián | before the bed",
-                "T | 2 | míngyuè | bright moon",
-                "G | 2 | a note",
+                "T | 0 | chuángqián | before the bed",
+                "T | 3 | míngyuè | bright moon",
+                "G | 3 | a note",
             ].join("\n")
         )
         expect(outcome).toBe("passed")
-        expect(rows.cells).toEqual(
+        expect(rows.tokens).toEqual(
             new Map([
-                [0, 1],
-                [1, 1],
-                [2, 1],
-                [3, 2],
-                [4, 2],
+                [0, { transliteration: "chuángqián", translation: "before the bed" }],
+                [3, { transliteration: "míngyuè", translation: "bright moon" }],
             ])
         )
-        expect(rows.definitions.get(1)).toEqual({
-            transliteration: "chuángqián",
-            translation: "before the bed",
-        })
-        expect(rows.glosses).toEqual([{ start: 2, end: 2, content: "a note" }])
+        expect(rows.glosses).toEqual([{ start: 3, end: 3, content: "a note" }])
     })
 
     it("keeps blank annotations and extra pipes in the last column", () => {
-        const { rows } = parse("0=1\nT | 1 |  | bed | couch\nG | 1-1 | a | b")
-        expect(rows.definitions.get(1)).toEqual({
+        const { rows } = parse("T | 0 |  | bed | couch\nG | 0-3 | a | b")
+        expect(rows.tokens.get(0)).toEqual({
             transliteration: "",
             translation: "bed | couch",
         })
-        expect(rows.glosses).toEqual([{ start: 1, end: 1, content: "a | b" }])
+        expect(rows.glosses).toEqual([{ start: 0, end: 3, content: "a | b" }])
     })
 
-    it("lets the first value for a cell win", () => {
-        const { rows } = parse("0=1, 1=1\n0=2, 5=2")
-        expect(rows.cells.get(0)).toBe(1)
-        expect(rows.cells.get(5)).toBe(2)
+    it("lets the first token row for a startIndex win", () => {
+        const { rows } = parse(
+            "T | 0 | first | one\nT | 0 | second | two\nT | 3 | third | three"
+        )
+        expect(rows.tokens.get(0).translation).toBe("one")
+        expect(rows.tokens.get(3).translation).toBe("three")
         expect(rows.duplicates).toBe(1)
     })
 
@@ -58,23 +52,23 @@ describe("ParseState", () => {
                 "Here is the table:",
                 "T | x | chuáng | bed",
                 "G | a-b | note",
-                "0=1, 1=1",
+                "T | 0 | chuáng | bed",
                 "```",
             ].join("\n")
         )
         expect(outcome).toBe("passed")
-        expect(rows.cells.size).toBe(2)
+        expect(rows.tokens.size).toBe(1)
         expect(rows.malformed).toHaveLength(3)
     })
 
-    it("asks again when there are no filled cells, then gives up", () => {
-        const first = parse("T | 1 | chuáng | bed")
+    it("asks again when there are no token rows, then gives up", () => {
+        const first = parse("G | 0 | a note")
         expect(first.outcome).toBe("retry")
         expect(first.context.contents.at(-1).parts[0].text).toMatch(
-            /no filled cells/
+            /no token rows/
         )
 
-        const last = parse("T | 1 | chuáng | bed", { attempts: 2 })
+        const last = parse("G | 0 | a note", { attempts: 2 })
         expect(last.outcome).toBe("failed")
         expect(last.context.failure).toBe("invalid_output")
     })

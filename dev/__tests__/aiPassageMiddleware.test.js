@@ -11,7 +11,7 @@ const {
 const { validatePassageJson } = require("../../src/passage/validatePassageSchema")
 const { checkSourceFidelity } = require("../../src/passage/checkSourceFidelity")
 const { checkPassageInvariants } = require("../../src/passage/checkPassageInvariants")
-const { counterExampleFromPassage } = require("../aiPassage/states/AnnotateState")
+const { boundaryExampleFromPassage } = require("../aiPassage/states/AnnotateState")
 const good = require("../../public/passages/jing-ye-si/1.json")
 
 /** Spaced lines matching jing-ye-si seed segment texts. */
@@ -22,10 +22,10 @@ const JING_YE_SI_SOURCE = [
     "低頭 思 故鄉。",
 ].join("\n")
 
-const goodRows = counterExampleFromPassage(good)
+const goodRows = boundaryExampleFromPassage(good)
 
-/** Filled cells for only the first two characters; the rest is missing. */
-const hallucinatedRows = "0=1, 1=1\nT | 1 | chūnmián | spring sleep"
+/** Starts late in the passage, leaving most characters uncovered. */
+const hallucinatedRows = "T | 29 | gùxiāng | hometown"
 
 /** Seed passage as built from filled cells: gloss ids are generated, and
  * trailing line punctuation stays with the last token of the line. */
@@ -139,11 +139,11 @@ describe("generatePassage", () => {
             "L0: 0:床 1:前 2:␠ 3:明 4:月 5:␠ 6:光 7:，"
         )
         expect(body.systemInstruction.parts[0].text).toContain(
-            "0=1, 1=1, 2=1, 3=2, 4=2, 5=2, 6=3, 7=3"
+            "T | 0 | chuángqián | before the bed"
         )
     })
 
-    it("repairs once when the first filled table is incomplete", async () => {
+    it("repairs once when the first boundary table is incomplete", async () => {
         let calls = 0
         const fetchImpl = jest.fn(async () => {
             calls += 1
@@ -164,10 +164,10 @@ describe("generatePassage", () => {
             "model",
             "user",
         ])
-        expect(secondBody.contents[2].parts[0].text).toMatch(/missing/i)
+        expect(secondBody.contents[2].parts[0].text).toMatch(/uncovered/i)
     })
 
-    it("returns 400 when repair still leaves cells unfilled", async () => {
+    it("returns 400 when repair still leaves characters uncovered", async () => {
         const fetchImpl = jest.fn(async () => geminiOk(hallucinatedRows))
 
         const result = await generatePassage({
@@ -177,7 +177,7 @@ describe("generatePassage", () => {
         })
 
         expect(result.failure).toBe("invalid_output")
-        expect(result.error).toMatch(/have no counter/)
+        expect(result.error).toMatch(/have no token/)
         expect(fetchImpl).toHaveBeenCalledTimes(2)
     })
 
